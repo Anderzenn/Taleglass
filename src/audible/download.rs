@@ -9,7 +9,7 @@ use anyhow::{bail, Context, Result};
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -143,7 +143,7 @@ fn convert(
     has_chapters: bool,
     out: &Path,
 ) -> Result<()> {
-    let mut cmd = Command::new("ffmpeg");
+    let mut cmd = crate::util::command("ffmpeg");
     cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y"]);
     if let Some((key, iv)) = key_iv {
         cmd.args(["-audible_key", key, "-audible_iv", iv]);
@@ -256,7 +256,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("taleglass-convert-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let input = dir.join("in.m4a");
-        let made = Command::new("ffmpeg")
+        let made = crate::util::command("ffmpeg")
             .args([
                 "-v",
                 "error",

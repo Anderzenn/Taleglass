@@ -1,6 +1,6 @@
 [package]
 name = "taleglass"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "An audiobook player for Linux with Audible library support"
 readme = "README.md"
@@ -37,10 +37,14 @@ souvlaki = { version = "0.8", default-features = false, features = ["use_zbus"] 
 [target.'cfg(target_os = "linux")'.dependencies]
 ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
 
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+
 [workspace]
 members = ["login"]
 
 [build-dependencies]
+winresource = "0.1"
 slint-build = "1.19"
 
 [profile.release]

@@ -1,6 +1,6 @@
 // Settings: Audible account, library folders, downloads, shortcuts.
 
-import { Theme, Icons } from "../theme.slint";
+import { Theme, Icons, OsKind } from "../theme.slint";
 import { AppState } from "../state.slint";
 import { Icon, Btn, IconBtn, Eyebrow, Field, Kbd } from "../components.slint";
 
@@ -110,7 +110,11 @@ export component SettingsView inherits Flickable {
             HorizontalLayout {
                 padding: 16px;
                 Text {
-                    text: "FFmpeg was not found. Taleglass uses ffmpeg and ffprobe to play and convert audio. Install it from your distribution's package manager (for example: sudo apt install ffmpeg) and restart the app.";
+                    text: Theme.platform == OsKind.linux
+                        ? "FFmpeg was not found. Taleglass uses ffmpeg and ffprobe to play and convert audio. Install it from your distribution's package manager (for example: sudo apt install ffmpeg) and restart the app."
+                        : Theme.platform == OsKind.macos
+                        ? "FFmpeg was not found. Taleglass uses ffmpeg and ffprobe to play and convert audio. The download from the Releases page includes it; if you built Taleglass yourself, install it with Homebrew (brew install ffmpeg) and restart the app."
+                        : "FFmpeg was not found. Taleglass uses ffmpeg.exe and ffprobe.exe to play and convert audio. Reinstalling from the Releases page puts them back; if you built Taleglass yourself, place them next to taleglass.exe and restart the app.";
                     font-size: 13px;
                     color: Theme.ink;
                     wrap: word-wrap;

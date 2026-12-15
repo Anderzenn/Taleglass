@@ -15,7 +15,7 @@ use cpal::{FromSample, SizedSample};
 use crossbeam_channel::{bounded, Receiver, Sender};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -307,7 +307,7 @@ impl Player {
         self.shared.ended.store(false, Ordering::SeqCst);
         let Some(out) = &self.output else { return };
 
-        let mut cmd = Command::new("ffmpeg");
+        let mut cmd = crate::util::command("ffmpeg");
         cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin"]);
         if cur.base_ms > 0 {
             cmd.args(["-ss", &format!("{:.3}", cur.base_ms as f64 / 1000.0)]);

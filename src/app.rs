@@ -183,7 +183,6 @@ impl App {
         store::wire(&self.main.global::<AppState>());
         wire(&self.compact.global::<AppState>(), true);
 
-        self.media = MediaKeys::new(None, |cmd| post(move |a| a.media_command(cmd)));
         self.tray = Tray::start(|cmd| post(move |a| a.tray_command(cmd)));
         self.state().set_tray_available(self.tray.is_some());
 
@@ -1808,6 +1807,30 @@ impl App {
         }
     }
 
+    /// Hook up media keys and the desktop's media controls. Called once the window is shown,
+    /// because Windows ties them to the window.
+    pub fn attach_media_keys(&mut self) {
+        if self.media.is_some() {
+            return;
+        }
+        #[cfg(windows)]
+        let hwnd = self
+            .main
+            .window()
+            .with_winit_window(|w: &winit::window::Window| {
+                use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+                match w.window_handle().ok()?.as_raw() {
+                    RawWindowHandle::Win32(h) => Some(h.hwnd.get() as *mut std::ffi::c_void),
+                    _ => None,
+                }
+            })
+            .flatten();
+        #[cfg(not(windows))]
+        let hwnd = None;
+        self.media = MediaKeys::new(hwnd, |cmd| post(move |a| a.media_command(cmd)));
+        self.update_media_metadata();
+    }
+
     fn update_media_metadata(&mut self) {
         let Some(now) = &self.now else { return };
         let Some(b) = self.book(now.book_id) else { return };
@@ -2299,12 +2322,11 @@ fn open_in_browser(url: &str) {
 
 /// The sign-in window program: next to our own, or anywhere on PATH.
 fn login_helper() -> Option<PathBuf> {
-    const NAME: &str = "taleglass-login";
-    let beside = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join(NAME)));
-    if let Some(p) = beside.filter(|p| p.is_file()) {
+    let p = util::tool("taleglass-login");
+    if p.is_file() {
         return Some(p);
     }
-    std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|d| d.join(NAME)).find(|p| p.is_file()))
+    std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|d| d.join(&p)).find(|p| p.is_file()))
 }
 
 fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {

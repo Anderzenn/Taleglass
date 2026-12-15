@@ -31,6 +31,11 @@ impl MediaKeys {
             log::info!("no D-Bus session bus, so no media key support");
             return None;
         }
+        #[cfg(windows)]
+        if hwnd.is_none() {
+            log::warn!("no window handle, so no media key support");
+            return None;
+        }
         let config = PlatformConfig { dbus_name: "taleglass", display_name: "Taleglass", hwnd };
         let mut controls = match MediaControls::new(config) {
             Ok(c) => c,

@@ -7,6 +7,8 @@
 //! Usage: taleglass-login <sign-in url>
 //! Exit codes: 0 signed in, 1 bad arguments or no web view, 2 window closed by the user.
 
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 use std::io::Write;
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};

@@ -1,7 +1,40 @@
 //! Small helpers: time formatting, file names, colours.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Where to find a program Taleglass runs (ffmpeg, ffprobe, taleglass-login).
+///
+/// Release builds carry their own copies next to the Taleglass program, so those come first.
+/// On macOS, apps started from the Dock don't see the shell's PATH, so the usual Homebrew and
+/// MacPorts folders are tried too. Otherwise the plain name is looked up on PATH.
+pub fn tool(name: &str) -> PathBuf {
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) {
+        dirs.push(dir.clone());
+        dirs.push(dir.join("ffmpeg"));
+        dirs.push(dir.join("../Resources"));
+    }
+    if cfg!(target_os = "macos") {
+        dirs.extend(["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"].map(PathBuf::from));
+    }
+    dirs.into_iter().map(|d| d.join(&file)).find(|p| p.is_file()).unwrap_or_else(|| PathBuf::from(file))
+}
+
+/// A command for one of those programs. On Windows it runs without flashing up a console window.
+pub fn command(name: &str) -> Command {
+    #[allow(unused_mut)]
+    let mut cmd = Command::new(tool(name));
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd
+}
 
 pub fn now_unix() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)

@@ -1,6 +1,6 @@
 # Taleglass
 
-An audiobook player for Linux that can also download the books you own on Audible.
+An audiobook player for Linux, Windows and macOS that can also download the books you own on Audible.
 
 ![Home screen](docs/home.png)
 
@@ -32,38 +32,38 @@ chapters and cover art, so it also plays in any other player and stays yours aft
 
 ## Installing
 
-### From a release (easiest)
+### Ready-to-go downloads
 
-1. Install FFmpeg, which Taleglass uses to read and play audio:
+Get the latest version from the [Releases page](https://github.com/Anderzenn/Taleglass/releases).
+Everything Taleglass needs, FFmpeg included, comes in the download. There's nothing else to install.
 
-   ```bash
-   sudo apt install ffmpeg
-   ```
+| System | Download | How |
+| --- | --- | --- |
+| Windows 10 and 11 | `Taleglass-…-windows-x64-setup.exe` | Run it. It installs for your user account and adds Taleglass to the Start menu. |
+| macOS 11 or newer | `Taleglass-…-macos.dmg` | Open it and drag Taleglass into Applications. Works on Apple Silicon and Intel Macs. |
+| Linux | `Taleglass-…-x86_64.AppImage` | Make it executable (`chmod +x`, or tick "Allow executing" in its file properties) and run it. |
+| Linux | `taleglass-…-linux-x86_64.tar.gz` | Unpack it and run `./install.sh`. Taleglass then shows up in your app menu. |
 
-   (Fedora: `sudo dnf install ffmpeg`, from RPM Fusion, or `ffmpeg-free`. Arch: `sudo pacman -S ffmpeg`.)
+**First start on Windows.** The installer isn't signed with a paid Microsoft certificate, so
+SmartScreen may say it "protected your PC". Choose **More info**, then **Run anyway**.
 
-2. Download the latest `taleglass-…-linux-x86_64.tar.gz` from the
-   [Releases page](https://github.com/Anderzenn/Taleglass/releases) and unpack it.
-3. Open a terminal in the unpacked folder and run:
+**First start on macOS.** The app isn't notarised by Apple, so the first time you open it macOS
+says it can't check it for malicious software. Open **System Settings → Privacy & Security**,
+scroll down and choose **Open Anyway**. On macOS 14 and older you can instead right-click the app
+and choose **Open**. You only need to do this once.
 
-   ```bash
-   ./install.sh
-   ```
+**Linux.** The Linux downloads work on 64-bit Linux from the last few years (Ubuntu 22.04,
+Debian 12, Fedora 36 or newer, Arch and so on). To remove a tarball install again, run
+`./install.sh --uninstall`. Your library and settings are left alone.
 
-Taleglass is now in your app menu. To remove it again, run `./install.sh --uninstall`. Your
-library and settings are left alone.
-
-The release build works on 64-bit Linux from the last few years (Ubuntu 22.04, Debian 12,
-Fedora 36 or newer, Arch and so on).
-
-Signing in to Audible opens a small sign-in window, which uses WebKitGTK. Most desktops already
-have it. If yours doesn't, install `libwebkit2gtk-4.1-0` (Debian / Ubuntu), `webkit2gtk4.1`
-(Fedora) or `webkit2gtk-4.1` (Arch). Without it, Taleglass signs you in through your web browser
-instead (see [Signing in](#signing-in)).
+The Audible sign-in window uses WebKitGTK on Linux, which most desktops already have. Without it,
+Taleglass signs you in through your web browser instead (see [Signing in](#signing-in)). On
+Windows and macOS the sign-in window uses the web view that comes with the system.
 
 ### Building it yourself
 
-You need a recent stable [Rust](https://rustup.rs), FFmpeg, and a few development packages.
+You need a recent stable [Rust](https://rustup.rs) and FFmpeg (`ffmpeg` and `ffprobe` on your
+`PATH`, or next to the Taleglass program). On Linux you also need a few development packages.
 
 Debian / Ubuntu / Mint / Pop!_OS:
 
@@ -102,6 +102,9 @@ cargo build --release --workspace
 This builds two programs in `target/release`: `taleglass` itself, and `taleglass-login`, the small
 sign-in window. Keep them in the same folder (or both on your `PATH`, for example in
 `~/.local/bin`). Start Taleglass with `target/release/taleglass`.
+
+On Windows and macOS, `cargo build --release --workspace` is all you need. For macOS, FFmpeg from
+Homebrew (`brew install ffmpeg`) is found automatically.
 
 The GTK and WebKitGTK packages are only needed for `taleglass-login`. If you don't want it, build
 just the player with `cargo build --release`. Signing in then goes through your browser.
@@ -205,7 +208,11 @@ downloaded disappear from the list until you sign in again.
 | Audible sign-in | `~/.config/taleglass/audible.json` (only readable by you) |
 | Library, progress, bookmarks | `~/.local/share/taleglass/library.sqlite` |
 | Cover images | `~/.local/share/taleglass/covers/` |
-| Unfinished downloads | `~/.cache/taleglass/tmp/` |
+| Unfinished downloads and store covers | `~/.cache/taleglass/` |
+
+Those are the Linux folders. On Windows the same files are in `%APPDATA%\taleglass` and
+`%LOCALAPPDATA%\taleglass`, and on macOS in `~/Library/Application Support/taleglass` and
+`~/Library/Caches/taleglass`.
 
 Removing a folder from Settings only removes its books from the list. Nothing on disk is deleted.
 
@@ -214,7 +221,8 @@ Removing a folder from Settings only removes its books from the list. Nothing on
 **No sound.** Click the headphones icon in the mini player and pick the device you want. If the
 list is empty, check that PipeWire or PulseAudio is running.
 
-**"FFmpeg isn't installed".** Install the `ffmpeg` package (see above) and restart Taleglass.
+**"FFmpeg isn't installed".** The downloads include FFmpeg, so this only happens when you built
+Taleglass yourself. Install the `ffmpeg` package (see above) and restart Taleglass.
 
 **Window buttons look out of place on my desktop.** Taleglass draws its own title bar. To use your
 desktop's normal one instead, start it with:
@@ -241,19 +249,25 @@ RUST_LOG=taleglass=debug taleglass
 - Progress isn't synced back to Audible, so your phone won't know where you got to.
 - The store can't add Audible Plus titles to your library or use gift cards and promotions.
   Use the Audible website for those.
-- The tray icon needs a desktop with tray support. KDE, Cinnamon, XFCE, MATE and Budgie have it.
+- The tray icon is Linux-only for now. On Windows and macOS, closing the window quits.
+- On Linux, the tray icon needs a desktop with tray support. KDE, Cinnamon, XFCE, MATE and Budgie have it.
   On GNOME, install the "AppIndicator and KStatusNotifierItem Support" extension. Without it,
   closing the window simply quits.
-- Only 64-bit Linux builds are published. Other systems need to build it themselves.
+- Linux downloads are for 64-bit PCs (x86_64) only. Other Linux machines, like a Raspberry Pi,
+  need to build it themselves.
 
 ## Making a release
 
 Pushing to `main` builds and tests Taleglass on GitHub. To publish a new version, change
-`version` in `Cargo.toml` and push. The build then tags it (for example `v0.2.0`) and creates a
-release with the Linux download attached.
+`version` in `Cargo.toml` and push. The build then makes the Windows installer, the macOS disk
+image, the AppImage and the Linux tarball, attaches them to a new release and tags it (for
+example `v0.3.0`). Each download carries a copy of FFmpeg, fetched during the build from
+[johnvansickle.com](https://johnvansickle.com/ffmpeg/) (Linux), [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)
+(Windows) and [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de) (macOS).
 
 ## Built with
 
 Rust and [Slint](https://slint.dev) for the interface, FFmpeg for audio, and SQLite for the
-library. The [Geist](https://vercel.com/font) fonts are included under the SIL Open Font License
+library. The FFmpeg copies in the downloads are under FFmpeg's own licence (GPL); the source is at
+[ffmpeg.org](https://ffmpeg.org). The [Geist](https://vercel.com/font) fonts are included under the SIL Open Font License
 (see `ui/fonts/OFL.txt`). Icons are from [Lucide](https://lucide.dev) (ISC licence).

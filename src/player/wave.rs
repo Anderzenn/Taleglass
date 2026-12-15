@@ -1,7 +1,7 @@
 //! Chapter waveform for the Now Playing screen.
 
 use std::io::Read;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 use super::Source;
 
@@ -16,7 +16,7 @@ pub fn chapter_wave(
     if len_ms <= 0 || bars == 0 {
         return None;
     }
-    let mut cmd = Command::new("ffmpeg");
+    let mut cmd = crate::util::command("ffmpeg");
     cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin"]);
     cmd.args(["-ss", &format!("{:.3}", start_ms as f64 / 1000.0)]);
     match (source, concat_list) {

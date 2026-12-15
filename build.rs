@@ -1,3 +1,14 @@
 fn main() {
     slint_build::compile("ui/app.slint").expect("failed to compile the Slint UI");
+
+    // Give the Windows program its icon and version details.
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        let mut res = winresource::WindowsResource::new();
+        res.set_icon("assets/taleglass.ico");
+        res.set("ProductName", "Taleglass");
+        res.set("FileDescription", "Taleglass audiobook player");
+        if let Err(e) = res.compile() {
+            println!("cargo:warning=couldn't add the Windows icon: {e}");
+        }
+    }
 }

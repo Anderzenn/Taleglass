@@ -68,6 +68,7 @@ fn main() -> Result<()> {
         if let Some(w) = weak.upgrade() {
             w.window().set_size(slint::LogicalSize::new(1360.0, 880.0));
         }
+        app::with_app(|a| a.attach_media_keys());
     });
     slint::run_event_loop_until_quit()?;
     app::with_app(|a| a.shutdown());

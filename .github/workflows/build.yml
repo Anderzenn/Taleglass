@@ -1,13 +1,21 @@
 name: Build
 
-# Every push and pull request is built and tested.
+# Every push and pull request is built and tested on Linux. Pushes to main also build the
+# downloads for Linux (AppImage and tarball), Windows (installer) and macOS (disk image), so
+# packaging problems show up straight away.
 #
-# Releases: when main is pushed and the version in Cargo.toml has no tag yet, the same job
-# tags it (v1.2.3) and publishes a GitHub release with the Linux build attached. To make a
-# new release, bump `version` in Cargo.toml and push.
+# Releases: when main is pushed and the version in Cargo.toml has no tag yet, a draft release
+# is made, each platform attaches its downloads to it, and once all of them are there the
+# release is published and tagged (v1.2.3). To make a new release, bump `version` in
+# Cargo.toml and push.
 #
 # Nothing is uploaded as a workflow artifact or cache, so this uses no Actions storage.
 # Release files are stored with the release itself.
+#
+# Every download carries its own copy of FFmpeg, so nothing else needs installing:
+#   Linux:   https://johnvansickle.com/ffmpeg/ (static build)
+#   Windows: https://www.gyan.dev/ffmpeg/builds/ (release essentials)
+#   macOS:   https://ffmpeg.martin-riedl.de/ (static release builds, Apple Silicon and Intel)
 
 on:
   push:
@@ -19,14 +27,81 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  build:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+      package: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out whether to release
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" != push ] || [ "${{ github.ref }}" != refs/heads/main ]; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "v$version is already released; nothing to do."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Start a draft release
+        if: steps.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          # A draft left over from a failed run is replaced.
+          if gh release view "v$version" --json isDraft --jq .isDraft 2>/dev/null | grep -q true; then
+            gh release delete "v$version" --yes
+          fi
+          cat > notes.md <<NOTES
+          ## Downloads
+
+          | System | Download |
+          | --- | --- |
+          | Windows 10 and 11 | \`Taleglass-$version-windows-x64-setup.exe\` |
+          | macOS 11 or newer (Apple Silicon and Intel) | \`Taleglass-$version-macos.dmg\` |
+          | Linux | \`Taleglass-$version-x86_64.AppImage\` |
+          | Linux, installed into your home folder | \`taleglass-$version-linux-x86_64.tar.gz\` |
+
+          Everything Taleglass needs, FFmpeg included, comes in the download.
+
+          - **Windows:** run the installer. If SmartScreen says it protected your PC, choose *More info* and then *Run anyway*.
+          - **macOS:** open the disk image and drag Taleglass to Applications. The first time, macOS says it can't check the app for malicious software: open *System Settings → Privacy & Security* and choose *Open Anyway* (on macOS 14 and older, right-click the app and choose *Open*).
+          - **Linux (AppImage):** make it executable (\`chmod +x Taleglass-$version-x86_64.AppImage\`) and run it.
+          - **Linux (tarball):** unpack it and run \`./install.sh\`. Taleglass then shows up in your app menu.
+
+          The Linux downloads are built for x86_64 with glibc 2.35 or newer: Ubuntu 22.04+, Debian 12+, Fedora 36+, Arch, and others from the last few years. On Linux, the Audible sign-in window uses the system's WebKitGTK; without it, Taleglass signs you in through your web browser instead.
+
+          FFmpeg is included under its own licence (GPL). Its source is available from https://ffmpeg.org.
+          NOTES
+          gh release create "v$version" \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "Taleglass $version" \
+            --notes-file notes.md \
+            --generate-notes
+
+  linux:
+    needs: plan
     # Built on an older Ubuntu so the binary runs on older distributions too (glibc 2.35+).
     runs-on: ubuntu-22.04
     permissions:
       contents: write
-    env:
-      CARGO_TERM_COLOR: always
     steps:
       - uses: actions/checkout@v4
 
@@ -49,52 +124,203 @@ jobs:
         run: cargo test --workspace --locked
 
       - name: Build
+        if: needs.plan.outputs.package == 'true'
         run: cargo build --workspace --release --locked
 
-      - name: Work out whether to release
-        id: version
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Get FFmpeg
+        if: needs.plan.outputs.package == 'true'
         run: |
-          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
-            echo "v$version is already released; nothing to do."
-            echo "release=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "release=true" >> "$GITHUB_OUTPUT"
-          fi
+          curl -fsSL -o ffmpeg.tar.xz https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz
+          mkdir ffmpeg-static
+          tar -xf ffmpeg.tar.xz -C ffmpeg-static --strip-components=1
+          ffmpeg-static/ffmpeg -hide_banner -version | head -1
 
-      - name: Package
-        if: steps.version.outputs.release == 'true'
+      - name: Package tarball
+        if: needs.plan.outputs.package == 'true'
         run: |
-          name="taleglass-${{ steps.version.outputs.version }}-linux-x86_64"
+          name="taleglass-${{ needs.plan.outputs.version }}-linux-x86_64"
           mkdir "$name"
-          cp target/release/taleglass target/release/taleglass-login "$name/"
+          cp target/release/taleglass target/release/taleglass-login ffmpeg-static/ffmpeg ffmpeg-static/ffprobe "$name/"
           cp packaging/taleglass.desktop packaging/install.sh assets/taleglass.png README.md "$name/"
           cp ui/fonts/OFL.txt "$name/FONTS-LICENSE.txt"
+          cp ffmpeg-static/GPLv3.txt "$name/FFMPEG-LICENSE.txt" || echo "no FFmpeg licence file found"
           tar -czf "$name.tar.gz" "$name"
           sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
 
-      - name: Publish release
-        if: steps.version.outputs.release == 'true'
+      - name: Package AppImage
+        if: needs.plan.outputs.package == 'true'
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          ARCH: x86_64
+        run: |
+          version="${{ needs.plan.outputs.version }}"
+          app=Taleglass.AppDir
+          mkdir -p "$app/usr/bin" "$app/usr/share/applications" "$app/usr/share/icons/hicolor/256x256/apps"
+          cp target/release/taleglass target/release/taleglass-login ffmpeg-static/ffmpeg ffmpeg-static/ffprobe "$app/usr/bin/"
+          cp packaging/taleglass.desktop "$app/taleglass.desktop"
+          cp packaging/taleglass.desktop "$app/usr/share/applications/"
+          cp assets/taleglass.png "$app/taleglass.png"
+          cp assets/taleglass.png "$app/usr/share/icons/hicolor/256x256/apps/"
+          ln -s taleglass.png "$app/.DirIcon"
+          cat > "$app/AppRun" <<'APPRUN'
+          #!/bin/sh
+          here="$(dirname "$(readlink -f "$0")")"
+          exec "$here/usr/bin/taleglass" "$@"
+          APPRUN
+          chmod +x "$app/AppRun"
+          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          ./appimagetool --no-appstream "$app" "Taleglass-$version-x86_64.AppImage"
+          sha256sum "Taleglass-$version-x86_64.AppImage" > "Taleglass-$version-x86_64.AppImage.sha256"
+          ls -la *.AppImage *.tar.gz
+
+      - name: Smoke test the AppImage
+        if: needs.plan.outputs.package == 'true'
+        run: |
+          ./Taleglass-*.AppImage --appimage-extract >/dev/null
+          squashfs-root/usr/bin/ffmpeg -hide_banner -version | head -1
+          squashfs-root/usr/bin/ffprobe -hide_banner -version | head -1
+
+      - name: Attach to the release
+        if: needs.plan.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="${{ steps.version.outputs.version }}"
-          cat > notes.md <<NOTES
-          ## Install
+          gh release upload "v${{ needs.plan.outputs.version }}" \
+            taleglass-*.tar.gz taleglass-*.tar.gz.sha256 Taleglass-*.AppImage Taleglass-*.AppImage.sha256
 
-          1. Install FFmpeg if you don't have it (\`sudo apt install ffmpeg\`, \`sudo dnf install ffmpeg\` or \`sudo pacman -S ffmpeg\`).
-          2. Download \`taleglass-$version-linux-x86_64.tar.gz\` below and unpack it.
-          3. Run \`./install.sh\` in the unpacked folder. Taleglass then shows up in your app menu.
+  windows:
+    needs: plan
+    if: needs.plan.outputs.package == 'true'
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Link the C runtime in, so nothing extra (Visual C++ redistributable) has to be installed.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
 
-          Signing in to Audible opens a small sign-in window, which needs WebKitGTK (\`libwebkit2gtk-4.1-0\` on Debian and Ubuntu, \`webkit2gtk4.1\` on Fedora, \`webkit2gtk-4.1\` on Arch). Most desktops already have it. Without it, Taleglass signs you in through your web browser instead.
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
 
-          Built for 64-bit Linux (x86_64) with glibc 2.35 or newer: Ubuntu 22.04+, Debian 12+, Fedora 36+, Arch, and others from the last few years.
-          NOTES
-          gh release create "v$version" \
-            --target "$GITHUB_SHA" \
-            --title "Taleglass $version" \
-            --notes-file notes.md \
-            --generate-notes \
-            taleglass-*.tar.gz taleglass-*.tar.gz.sha256
+      - name: Build
+        run: cargo build --workspace --release --locked
+
+      - name: Get FFmpeg
+        run: |
+          curl -fsSL -o ffmpeg.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
+          unzip -q ffmpeg.zip -d ffmpeg-win
+          dir=$(dirname "$(find ffmpeg-win -name ffmpeg.exe | head -1)")
+          mkdir -p dist/windows
+          cp "$dir/ffmpeg.exe" "$dir/ffprobe.exe" dist/windows/
+          lic=$(find ffmpeg-win -maxdepth 2 -iname "LICENSE*" | head -1)
+          [ -n "$lic" ] && cp "$lic" dist/windows/FFMPEG-LICENSE.txt
+          dist/windows/ffmpeg.exe -hide_banner -version | head -1
+
+      - name: Package installer
+        run: |
+          version="${{ needs.plan.outputs.version }}"
+          cp target/release/taleglass.exe target/release/taleglass-login.exe dist/windows/
+          cp README.md dist/windows/README.md
+          cp ui/fonts/OFL.txt dist/windows/FONTS-LICENSE.txt
+          iscc=$(command -v iscc || true)
+          if [ -z "$iscc" ]; then
+            for p in "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/c/Program Files/Inno Setup 6/ISCC.exe"; do
+              [ -f "$p" ] && iscc="$p"
+            done
+          fi
+          if [ -z "$iscc" ]; then
+            choco install innosetup -y --no-progress
+            iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          fi
+          "$iscc" -DVersion="$version" -DSource="$(cygpath -w "$PWD/dist/windows")" -O"$(cygpath -w "$PWD")" packaging/windows/taleglass.iss
+          sha256sum "Taleglass-$version-windows-x64-setup.exe" > "Taleglass-$version-windows-x64-setup.exe.sha256"
+          ls -la Taleglass-*
+
+      - name: Attach to the release
+        if: needs.plan.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "v${{ needs.plan.outputs.version }}" Taleglass-*-setup.exe Taleglass-*-setup.exe.sha256
+
+  macos:
+    needs: plan
+    if: needs.plan.outputs.package == 'true'
+    runs-on: macos-14
+    permissions:
+      contents: write
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --target aarch64-apple-darwin --target x86_64-apple-darwin
+          rustup default stable
+
+      - name: Build for Apple Silicon and Intel
+        run: |
+          cargo build --workspace --release --locked --target aarch64-apple-darwin
+          cargo build --workspace --release --locked --target x86_64-apple-darwin
+
+      - name: Get FFmpeg
+        run: |
+          mkdir -p ffmpeg-mac/arm64 ffmpeg-mac/amd64
+          for arch in arm64 amd64; do
+            for tool in ffmpeg ffprobe; do
+              curl -fsSL -o "$tool-$arch.zip" "https://ffmpeg.martin-riedl.de/redirect/latest/macos/$arch/release/$tool.zip"
+              unzip -oq "$tool-$arch.zip" -d "ffmpeg-mac/$arch"
+            done
+          done
+          ffmpeg-mac/arm64/ffmpeg -hide_banner -version | head -1
+
+      - name: Package app and disk image
+        run: |
+          version="${{ needs.plan.outputs.version }}"
+          app=dmg/Taleglass.app
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+          for bin in taleglass taleglass-login; do
+            lipo -create -output "$app/Contents/MacOS/$bin" \
+              "target/aarch64-apple-darwin/release/$bin" "target/x86_64-apple-darwin/release/$bin"
+          done
+          for tool in ffmpeg ffprobe; do
+            lipo -create -output "$app/Contents/MacOS/$tool" "ffmpeg-mac/arm64/$tool" "ffmpeg-mac/amd64/$tool"
+          done
+          chmod +x "$app/Contents/MacOS/"*
+          sed "s/VERSION/$version/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
+          cp assets/taleglass.icns "$app/Contents/Resources/taleglass.icns"
+          # No Apple developer certificate, so the app is signed ad hoc (required on Apple Silicon).
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          lipo -info "$app/Contents/MacOS/taleglass" "$app/Contents/MacOS/ffmpeg"
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "Taleglass" -srcfolder dmg -ov -format UDZO "Taleglass-$version-macos.dmg"
+          shasum -a 256 "Taleglass-$version-macos.dmg" > "Taleglass-$version-macos.dmg.sha256"
+          ls -la Taleglass-*
+
+      - name: Attach to the release
+        if: needs.plan.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "v${{ needs.plan.outputs.version }}" Taleglass-*-macos.dmg Taleglass-*-macos.dmg.sha256
+
+  publish:
+    needs: [plan, linux, windows, macos]
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "v${{ needs.plan.outputs.version }}" --repo "$GITHUB_REPOSITORY" --draft=false --latest

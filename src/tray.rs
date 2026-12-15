@@ -3,6 +3,7 @@
 
 /// What the tray menu asks the app to do.
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub enum TrayCommand {
     ToggleWindow,
     ShowWindow,

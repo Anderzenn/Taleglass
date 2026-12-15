@@ -4,7 +4,7 @@ use anyhow::{bail, Context, Result};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 use super::db::Chapter;
 
@@ -33,7 +33,7 @@ impl Probe {
 
 pub fn ffmpeg_available() -> bool {
     let ok = |bin: &str| {
-        Command::new(bin)
+        crate::util::command(bin)
             .arg("-version")
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -45,7 +45,7 @@ pub fn ffmpeg_available() -> bool {
 }
 
 pub fn probe(path: &Path) -> Result<Probe> {
-    let out = Command::new("ffprobe")
+    let out = crate::util::command("ffprobe")
         .args(["-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters"])
         .arg(path)
         .stdin(Stdio::null())
@@ -115,7 +115,7 @@ pub fn probe(path: &Path) -> Result<Probe> {
 
 /// Save the embedded cover picture as a JPEG. Returns false when the file has none.
 pub fn extract_cover(path: &Path, out: &Path) -> bool {
-    let status = Command::new("ffmpeg")
+    let status = crate::util::command("ffmpeg")
         .args(["-v", "error", "-y", "-i"])
         .arg(path)
         .args(["-an", "-map", "0:v:0", "-frames:v", "1", "-vf", "scale='min(800,iw)':-2", "-q:v", "3"])
