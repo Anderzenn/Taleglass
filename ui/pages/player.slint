@@ -1,0 +1,679 @@
+// Now Playing: big cover, chapter waveform, transport, speed and sleep, and the chapters panel.
+
+import { Theme, Icons, Metrics } from "../theme.slint";
+import { Page, ChapterItem, BookmarkItem } from "../types.slint";
+import { AppState } from "../state.slint";
+import { Icon, Btn, IconBtn, Eyebrow, Cover, Field } from "../components.slint";
+
+component Waveform inherits Rectangle {
+    in property <[float]> bars;
+    in property <float> progress;
+    callback seek(float);
+    private property <int> n: max(1, bars.length);
+    private property <length> step: self.width / n;
+    height: 64px;
+    for h[i] in bars: Rectangle {
+        x: i * root.step + (root.step - self.width) / 2;
+        width: min(2.6px, root.step * 0.6);
+        height: 6px + clamp(h, 0, 1) * 50px;
+        y: (root.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: (i + 0.5) / root.n <= root.progress ? Theme.accent : #FFFFFF47;
+    }
+    Rectangle {
+        x: root.width * clamp(root.progress, 0, 1) - 1px;
+        y: 2px;
+        width: 2px;
+        height: root.height - 4px;
+        border-radius: 1px;
+        background: #FFFFFF;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.seek(clamp(self.mouse-x / self.width, 0, 1));
+        }
+    }
+}
+
+component ChapterRow inherits Rectangle {
+    in property <ChapterItem> ch;
+    callback clicked;
+    height: 52px;
+    border-radius: 14px;
+    background: ch.state == 1 ? Theme.accent-soft : ta.has-hover ? #FFFFFF0D : transparent;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 14px;
+        if ch.state == 1: Rectangle {
+            width: 24px;
+            // equaliser bars for the chapter that is playing
+            Rectangle {
+                x: 0;
+                y: (parent.height + 16px) / 2 - 10px;
+                width: 4px;
+                height: 10px;
+                border-radius: 2px;
+                background: Theme.accent;
+            }
+            Rectangle {
+                x: 7px;
+                y: (parent.height + 16px) / 2 - 16px;
+                width: 4px;
+                height: 16px;
+                border-radius: 2px;
+                background: Theme.accent;
+            }
+            Rectangle {
+                x: 14px;
+                y: (parent.height + 16px) / 2 - 7px;
+                width: 4px;
+                height: 7px;
+                border-radius: 2px;
+                background: Theme.accent;
+            }
+        }
+        if ch.state != 1: Text {
+            width: 24px;
+            text: ch.num;
+            font-family: Theme.mono;
+            font-size: 12px;
+            color: Theme.ink-6;
+            vertical-alignment: center;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: ch.title;
+            font-size: 14px;
+            font-weight: ch.state == 1 ? 600 : 400;
+            color: ch.state == 1 ? Theme.accent-text : ch.state == 0 ? Theme.ink-6 : Theme.ink;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            text: ch.duration;
+            font-family: Theme.mono;
+            font-size: 12px;
+            color: ch.state == 1 ? Theme.accent-text : Theme.ink-6;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component BookmarkRow inherits Rectangle {
+    in property <BookmarkItem> bm;
+    private property <bool> editing;
+    height: editing ? 104px : (bm.note != "" ? 72px : 52px);
+    border-radius: 14px;
+    background: ta.has-hover ? #FFFFFF0D : transparent;
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            AppState.play-bookmark(root.bm.id);
+        }
+    }
+    VerticalLayout {
+        padding-left: 12px;
+        padding-right: 6px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 2px;
+        HorizontalLayout {
+            height: 40px;
+            spacing: 12px;
+            Icon {
+                data: Icons.bookmark;
+                filled: true;
+                size: 14px;
+                tint: Theme.accent;
+            }
+            Text {
+                text: root.bm.chapter;
+                font-size: 14px;
+                color: Theme.ink;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+            Text {
+                text: root.bm.time;
+                font-family: Theme.mono;
+                font-size: 12px;
+                color: Theme.ink-6;
+                vertical-alignment: center;
+            }
+            IconBtn {
+                h: Theme.h-sm;
+                icon: Icons.pencil;
+                icon-size: 15px;
+                label: "Edit note";
+                clicked => {
+                    root.editing = !root.editing;
+                }
+            }
+            IconBtn {
+                h: Theme.h-sm;
+                icon: Icons.trash;
+                icon-size: 15px;
+                label: "Delete bookmark";
+                clicked => {
+                    AppState.delete-bookmark(root.bm.id);
+                }
+            }
+        }
+        if root.bm.note != "" && !root.editing: Text {
+            text: root.bm.note;
+            font-size: 13px;
+            color: Theme.ink-3;
+            overflow: elide;
+        }
+        if root.editing: Field {
+            text: root.bm.note;
+            placeholder: "Write a note, then press Enter";
+            accepted(t) => {
+                AppState.save-note(root.bm.id, t);
+                root.editing = false;
+            }
+        }
+    }
+}
+
+component Tab inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked;
+    height: Theme.h-sm;
+    border-radius: 12px;
+    background: selected ? #FFFFFF24 : ta.has-hover ? #FFFFFF0D : transparent;
+    Text {
+        text: root.text;
+        font-size: 13px;
+        font-weight: root.selected ? 600 : 500;
+        color: root.selected ? Theme.ink : Theme.ink-3;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component SidePanel inherits Rectangle {
+    private property <bool> editing-latest;
+    border-radius: 28px;
+    background: #1210128C;
+    border-width: 1px;
+    border-color: #FFFFFF1A;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        Rectangle {
+            height: 44px;
+            border-radius: 16px;
+            background: Theme.fill-1;
+            HorizontalLayout {
+                padding: 4px;
+                spacing: 4px;
+                Tab {
+                    text: "Chapters";
+                    selected: AppState.player-tab == 0;
+                    clicked => {
+                        AppState.player-tab = 0;
+                    }
+                }
+                Tab {
+                    text: AppState.bookmarks.length > 0 ? "Bookmarks · \{AppState.bookmarks.length}" : "Bookmarks";
+                    selected: AppState.player-tab == 1;
+                    clicked => {
+                        AppState.player-tab = 1;
+                    }
+                }
+                Tab {
+                    text: "Details";
+                    selected: AppState.player-tab == 2;
+                    clicked => {
+                        AppState.player-tab = 2;
+                    }
+                }
+            }
+        }
+        if AppState.player-tab == 0: HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-top: 4px;
+            Text {
+                text: AppState.chapter-count;
+                font-size: 12px;
+                color: Theme.ink-3;
+                horizontal-stretch: 1;
+            }
+            Text {
+                text: AppState.current.duration;
+                font-size: 12px;
+                font-family: Theme.mono;
+                color: Theme.ink-3;
+            }
+        }
+        if AppState.player-tab == 0: Flickable {
+            vertical-stretch: 1;
+            min-height: 200px;
+            // Keep the current chapter in view.
+            property <int> current: AppState.chapter-index;
+            function reveal() {
+                self.content-y = -max(0px, min(self.current * 54px + 26px - self.height / 2, self.content-height - self.height));
+            }
+            init => {
+                self.reveal();
+            }
+            changed current => {
+                self.reveal();
+            }
+            VerticalLayout {
+                spacing: 2px;
+                alignment: start;
+                for c in AppState.chapters: ChapterRow {
+                    ch: c;
+                    clicked => {
+                        AppState.pick-chapter(c.index);
+                    }
+                }
+            }
+        }
+        if AppState.player-tab == 1: Flickable {
+            vertical-stretch: 1;
+            min-height: 200px;
+            VerticalLayout {
+                spacing: 2px;
+                alignment: start;
+                if AppState.bookmarks.length == 0: HorizontalLayout {
+                    padding: 12px;
+                    Text {
+                        text: "No bookmarks yet. Press B while listening, or use the bookmark button.";
+                        wrap: word-wrap;
+                        font-size: 13px;
+                        color: Theme.ink-5;
+                    }
+                }
+                for b in AppState.bookmarks: BookmarkRow {
+                    bm: b;
+                }
+            }
+        }
+        if AppState.player-tab == 2: Flickable {
+            vertical-stretch: 1;
+            min-height: 200px;
+            VerticalLayout {
+                spacing: 14px;
+                padding: 12px;
+                alignment: start;
+                for k[i] in AppState.details-keys: VerticalLayout {
+                    spacing: 4px;
+                    Text {
+                        text: k;
+                        font-size: 12px;
+                        color: Theme.ink-5;
+                    }
+                    Text {
+                        text: AppState.details-values[i];
+                        font-size: 14px;
+                        color: Theme.ink;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+        if AppState.has-bookmark: Rectangle {
+            border-radius: 18px;
+            background: Theme.fill-1;
+            border-width: 1px;
+            border-color: #FFFFFF14;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 10px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Icon {
+                        data: Icons.bookmark;
+                        filled: true;
+                        size: 14px;
+                        tint: Theme.accent;
+                    }
+                    Text {
+                        text: "Latest bookmark";
+                        font-size: 12px;
+                        color: Theme.ink-3;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: AppState.latest-bookmark.time;
+                        font-size: 12px;
+                        font-family: Theme.mono;
+                        color: Theme.ink-3;
+                    }
+                }
+                if AppState.latest-bookmark.note != "" && !root.editing-latest: Text {
+                    text: "“" + AppState.latest-bookmark.note + "”";
+                    font-size: 14px;
+                    color: Theme.ink;
+                    wrap: word-wrap;
+                }
+                if root.editing-latest: Field {
+                    text: AppState.latest-bookmark.note;
+                    placeholder: "Write a note, then press Enter";
+                    accepted(t) => {
+                        AppState.save-note(AppState.latest-bookmark.id, t);
+                        root.editing-latest = false;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Btn {
+                        kind: "glass";
+                        h: Theme.h-sm;
+                        text: "Play clip";
+                        icon: Icons.play;
+                        icon-filled: true;
+                        icon-size: 13px;
+                        text-size: 12px;
+                        gap: 6px;
+                        pad: 12px;
+                        pad-left: 10px;
+                        clicked => {
+                            AppState.play-bookmark(AppState.latest-bookmark.id);
+                        }
+                    }
+                    Btn {
+                        kind: "glass";
+                        h: Theme.h-sm;
+                        text: AppState.latest-bookmark.note == "" ? "Add note" : "Edit note";
+                        icon: Icons.pencil;
+                        icon-size: 14px;
+                        text-size: 12px;
+                        gap: 6px;
+                        pad: 12px;
+                        pad-left: 10px;
+                        clicked => {
+                            root.editing-latest = !root.editing-latest;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component PlayerView inherits Rectangle {
+    max-width: 100000px;
+    max-height: 100000px;
+    private property <bool> side: Metrics.window-width > 1060px;
+    HorizontalLayout {
+        padding-top: 8px;
+        padding-left: 32px;
+        padding-right: 32px;
+        padding-bottom: 32px;
+        spacing: 32px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: max(160px, min(340px, Metrics.window-height - 520px));
+                    height: self.width;
+                    border-radius: 26px;
+                    background: AppState.current.tint;
+                    drop-shadow-blur: 90px;
+                    drop-shadow-offset-y: 40px;
+                    drop-shadow-color: AppState.current.ambient.with-alpha(0.7);
+                    Cover {
+                        width: parent.width;
+                        height: parent.height;
+                        border-radius: 26px;
+                        book: AppState.current;
+                        title-size: parent.width / 10;
+                        inset: parent.width / 12;
+                        show-author: true;
+                        author-size: 13px;
+                    }
+                    Rectangle {
+                        border-radius: 26px;
+                        border-width: 1px;
+                        border-color: #FFFFFF1F;
+                    }
+                }
+            }
+            Rectangle {
+                height: 28px;
+            }
+            Text {
+                text: AppState.current.title;
+                font-size: 32px;
+                font-weight: 600;
+                letter-spacing: -0.8px;
+                color: Theme.ink;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                text: AppState.current.author + (AppState.current.narrator != "" ? " · Narrated by " + AppState.current.narrator : "");
+                font-size: 15px;
+                color: Theme.ink-3;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            Rectangle {
+                height: 22px;
+            }
+            HorizontalLayout {
+                alignment: center;
+                VerticalLayout {
+                    max-width: 720px;
+                    min-width: 320px;
+                    horizontal-stretch: 1;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        Text {
+                            text: AppState.chapter-label;
+                            font-size: 13px;
+                            font-weight: 500;
+                            color: Theme.ink;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: AppState.book-left;
+                            font-size: 12px;
+                            font-family: Theme.mono;
+                            color: Theme.ink-3;
+                        }
+                    }
+                    Waveform {
+                        bars: AppState.wave;
+                        progress: AppState.chapter-progress;
+                        seek(v) => {
+                            AppState.seek-chapter(v);
+                        }
+                    }
+                    HorizontalLayout {
+                        Text {
+                            text: AppState.elapsed;
+                            font-size: 12px;
+                            font-family: Theme.mono;
+                            color: Theme.ink-3;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: AppState.remaining;
+                            font-size: 12px;
+                            font-family: Theme.mono;
+                            color: Theme.ink-3;
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                height: 18px;
+            }
+            HorizontalLayout {
+                alignment: center;
+                spacing: 16px;
+                height: 72px;
+                IconBtn {
+                    icon: Icons.skip-back;
+                    icon-filled: true;
+                    icon-size: 22px;
+                    label: "Previous chapter";
+                    clicked => {
+                        AppState.prev-chapter();
+                    }
+                }
+                IconBtn {
+                    h: Theme.h-lg;
+                    icon: Icons.back;
+                    icon-size: 30px;
+                    weight: 1.5;
+                    badge: "15";
+                    tint: Theme.ink;
+                    label: "Back 15 seconds";
+                    clicked => {
+                        AppState.skip(-15);
+                    }
+                }
+                IconBtn {
+                    h: Theme.h-xl;
+                    kind: "primary";
+                    icon: AppState.playing ? Icons.pause : Icons.play;
+                    icon-filled: true;
+                    icon-size: 28px;
+                    label: AppState.playing ? "Pause" : "Play";
+                    clicked => {
+                        AppState.toggle-play();
+                    }
+                }
+                IconBtn {
+                    h: Theme.h-lg;
+                    icon: Icons.forward;
+                    icon-size: 30px;
+                    weight: 1.5;
+                    badge: "30";
+                    tint: Theme.ink;
+                    label: "Forward 30 seconds";
+                    clicked => {
+                        AppState.skip(30);
+                    }
+                }
+                IconBtn {
+                    icon: Icons.skip-forward;
+                    icon-filled: true;
+                    icon-size: 22px;
+                    label: "Next chapter";
+                    clicked => {
+                        AppState.next-chapter();
+                    }
+                }
+            }
+            Rectangle {
+                height: 22px;
+            }
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    height: 52px;
+                    border-radius: 26px;
+                    background: #14121480;
+                    border-width: 1px;
+                    border-color: #FFFFFF1A;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 14px;
+                        HorizontalLayout {
+                            spacing: 2px;
+                            HorizontalLayout {
+                                padding-left: 8px;
+                                padding-right: 8px;
+                                spacing: 6px;
+                                Icon {
+                                    data: Icons.gauge;
+                                    size: 16px;
+                                    tint: Theme.ink-3;
+                                }
+                                Text {
+                                    text: "Speed";
+                                    font-size: 12px;
+                                    color: Theme.ink-3;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            for s[i] in AppState.speeds: Btn {
+                                h: Theme.h-sm;
+                                kind: s.selected ? "on" : "ghost";
+                                text: s.label;
+                                mono: true;
+                                text-size: 12px;
+                                pad: 10px;
+                                min-width: 54px;
+                                clicked => {
+                                    AppState.pick-speed(i);
+                                }
+                            }
+                        }
+                        Rectangle {
+                            width: 1px;
+                            height: 22px;
+                            background: #FFFFFF24;
+                        }
+                        HorizontalLayout {
+                            spacing: 2px;
+                            HorizontalLayout {
+                                padding-left: 4px;
+                                padding-right: 8px;
+                                spacing: 6px;
+                                Icon {
+                                    data: Icons.moon;
+                                    size: 16px;
+                                    tint: Theme.ink-3;
+                                }
+                                Text {
+                                    text: "Sleep";
+                                    font-size: 12px;
+                                    color: Theme.ink-3;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            for t[i] in AppState.sleeps: Btn {
+                                h: Theme.h-sm;
+                                kind: t.selected && i > 0 ? "tint" : t.selected ? "on" : "ghost";
+                                text: t.label;
+                                text-size: 12px;
+                                pad: 12px;
+                                clicked => {
+                                    AppState.pick-sleep(i);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if AppState.player-error != "": Text {
+                text: AppState.player-error;
+                color: #FF9C8A;
+                font-size: 13px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+        if side: SidePanel {
+            width: min(400px, max(360px, Metrics.window-width * 0.28));
+        }
+    }
+}

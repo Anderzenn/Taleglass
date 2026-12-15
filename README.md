@@ -1,0 +1,198 @@
+# Taleglass
+
+An audiobook player for Linux that can also download the books you own on Audible.
+
+![Home screen](docs/home.png)
+
+Taleglass plays the audiobooks already on your computer (M4B, M4A, MP3, Opus, FLAC and more) and
+remembers where you stopped in each one. If you sign in with your Audible account, your Audible
+library shows up next to your own files. Any title you download is saved as a normal M4B file with
+chapters and cover art, so it also plays in any other player and stays yours after you sign out.
+
+## What it does
+
+- Picks up where you left off in every book, and shows how much is left at your speed.
+- Chapters, a waveform of the current chapter, and skip back 15 s / forward 30 s.
+- Speed from 0.8× to 2× without the chipmunk effect.
+- Sleep timer: 15 or 30 minutes (fading out over the last few seconds), or the end of the chapter.
+- Bookmarks with notes.
+- Browse by series, author, narrator or your own collections.
+- A small always-on-top player for when you're doing other things.
+- Media keys and the desktop's media controls (MPRIS) work.
+- Choose the output device (speakers, headphones, Bluetooth).
+- Every book tints the window with a colour taken from its cover.
+
+| Now playing | Book | Mini player |
+| --- | --- | --- |
+| ![Now playing](docs/player.png) | ![Book page](docs/book.png) | ![Mini player](docs/compact.png) |
+
+## Installing
+
+There are no prebuilt packages yet, so you'll need to build it. It takes a few minutes the first time.
+
+### 1. Install the dependencies
+
+You need a recent stable [Rust](https://rustup.rs) and FFmpeg. FFmpeg is used to read, play and
+convert audio, so Taleglass won't play anything without it.
+
+Debian / Ubuntu / Mint / Pop!_OS:
+
+```bash
+sudo apt install ffmpeg build-essential pkg-config libasound2-dev libfontconfig-dev libxkbcommon-dev
+```
+
+Fedora:
+
+```bash
+sudo dnf install ffmpeg gcc pkgconf-pkg-config alsa-lib-devel fontconfig-devel libxkbcommon-devel
+```
+
+(On Fedora the full `ffmpeg` package comes from RPM Fusion. If you'd rather not add it, try
+`ffmpeg-free` instead.)
+
+Arch / Manjaro:
+
+```bash
+sudo pacman -S ffmpeg base-devel alsa-lib fontconfig libxkbcommon
+```
+
+### 2. Build and run
+
+```bash
+git clone https://github.com/anderzenn/Audible_Linux.git
+```
+
+```bash
+cd Audible_Linux
+```
+
+```bash
+cargo run --release
+```
+
+The finished program is `target/release/taleglass`. Copy it somewhere on your `PATH` (for example
+`~/.local/bin`) if you want to start it from a terminal or a launcher.
+
+## Adding your own books
+
+Open **Settings** (the cog at the top right), choose **Add folder** and pick the folder where you
+keep audiobooks. Taleglass looks through it and every folder inside it:
+
+- A single `.m4b`, `.m4a`, `.aac` or `.mp4` file is one book.
+- A folder with several `.mp3`, `.opus`, `.ogg`, `.flac`, `.wav` or `.wma` files is one book, with
+  one chapter per file, in filename order (`2` comes before `10`).
+- A single MP3 on its own is also a book.
+
+Title, author, narrator, series and description are read from the files' tags. For covers it uses
+the picture embedded in the file, or an image called `cover.jpg`, `folder.jpg` (or `.png`) next to
+the book.
+
+New files are picked up each time Taleglass starts. Press **Scan again** in Settings to look
+straight away.
+
+## Using it with Audible
+
+Taleglass signs in the same way as the Audible app on a phone, so it gets the same access the app
+has: your library, and the right to download the books you've bought. It never sees your Amazon
+password. The sign-in happens on Amazon's own website in your browser.
+
+### Signing in
+
+1. In **Settings → Audible**, pick the store you buy from (audible.com, audible.co.uk, audible.de
+   and so on), then press **Sign in with Audible**.
+2. Your browser opens Amazon's sign-in page. Sign in as usual, including any two-step check.
+3. Amazon then shows a "page not found" error. That's expected. Copy the whole address from the
+   browser's address bar (it starts with `https://www.amazon…/ap/maplanding`).
+4. Paste it into the box in Taleglass and press **Connect**.
+
+Taleglass then registers itself as a device on your account (you'll see it under *Devices* on
+Amazon, named like "Your Audible for iPhone"), and reads your library. This can take a little while
+for big libraries.
+
+The address you paste contains a one-time code that expires after a few minutes. If connecting
+fails, press **Cancel** and start again.
+
+### Downloading
+
+Books you haven't downloaded show a **Download** button. Pressing it:
+
+1. asks Audible for a download licence, which includes the book's decryption key,
+2. downloads the book (an `.aaxc` file),
+3. uses FFmpeg to copy the audio into an M4B, together with the chapter titles, cover and details.
+
+The audio isn't re-encoded, so the M4B sounds exactly like the original and is about the same
+size. Files are saved as `~/Audiobooks/Author/Title.m4b` by default. You can pick another folder in
+Settings.
+
+If you'd like to keep the original encrypted download as well, turn on **Keep the original .aaxc
+files**. The `.aaxc` and a `.voucher` file with its key are then kept next to the M4B.
+
+This is the same approach [OpenAudible](https://openaudible.org) and
+[audible-cli](https://github.com/mkb79/audible-cli) use. It only works for books in your own
+library, and is meant for listening to what you've bought on a computer Audible doesn't support.
+Please don't share the files.
+
+### Signing out
+
+**Sign out** in Settings removes the device from your Amazon account and deletes the saved
+credentials. Books you downloaded stay in your library and keep working. Books you hadn't
+downloaded disappear from the list until you sign in again.
+
+## Keyboard shortcuts
+
+| Keys | Does |
+| --- | --- |
+| `Space` | Play / pause |
+| `←` / `→` | Back 15 s / forward 30 s |
+| `Ctrl` + `←` / `→` | Previous / next chapter |
+| `B` | Add a bookmark |
+| `[` / `]` | Slower / faster |
+| `Ctrl` + `K` or `Ctrl` + `F` | Search |
+| `Esc` | Go back |
+
+## Where things are kept
+
+| What | Where |
+| --- | --- |
+| Settings | `~/.config/taleglass/settings.json` |
+| Audible sign-in | `~/.config/taleglass/audible.json` (only readable by you) |
+| Library, progress, bookmarks | `~/.local/share/taleglass/library.sqlite` |
+| Cover images | `~/.local/share/taleglass/covers/` |
+| Unfinished downloads | `~/.cache/taleglass/tmp/` |
+
+Removing a folder from Settings only removes its books from the list. Nothing on disk is deleted.
+
+## Troubleshooting
+
+**No sound.** Click the headphones icon in the mini player and pick the device you want. If the
+list is empty, check that PipeWire or PulseAudio is running.
+
+**"FFmpeg isn't installed".** Install the `ffmpeg` package (see above) and restart Taleglass.
+
+**Window buttons look out of place on my desktop.** Taleglass draws its own title bar. To use your
+desktop's normal one instead, start it with:
+
+```bash
+TALEGLASS_SYSTEM_TITLEBAR=1 taleglass
+```
+
+**Something else went wrong.** Start it from a terminal with more logging and look at the messages:
+
+```bash
+RUST_LOG=taleglass=debug taleglass
+```
+
+## Things it doesn't do (yet)
+
+- Podcasts, and titles Audible sells as several separate parts, are skipped when syncing.
+- Old `.aax` files from Audible's website need an "activation bytes" code, which isn't supported.
+  Downloading through Taleglass gives you `.aaxc` files instead, which don't need it.
+- Progress isn't synced back to Audible, so your phone won't know where you got to.
+- There's no tray icon. The mini player (the arrows icon on the Now Playing screen) is the closest
+  thing.
+
+## Built with
+
+Rust and [Slint](https://slint.dev) for the interface, FFmpeg for audio, and SQLite for the
+library. The [Geist](https://vercel.com/font) fonts are included under the SIL Open Font License
+(see `ui/fonts/OFL.txt`). Icons are from [Lucide](https://lucide.dev) (ISC licence).

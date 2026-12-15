@@ -1,0 +1,383 @@
+// Settings: Audible account, library folders, downloads, shortcuts.
+
+import { Theme, Icons } from "../theme.slint";
+import { AppState } from "../state.slint";
+import { Icon, Btn, IconBtn, Eyebrow, Field, Kbd } from "../components.slint";
+
+component Section inherits Rectangle {
+    in property <string> title;
+    in property <string> note;
+    border-radius: 26px;
+    background: #12141C80;
+    border-width: 1px;
+    border-color: Theme.line;
+    VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+        VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: root.title;
+                font-size: 20px;
+                font-weight: 600;
+                letter-spacing: -0.3px;
+                color: Theme.ink;
+            }
+            if root.note != "": Text {
+                text: root.note;
+                font-size: 13px;
+                color: Theme.ink-5;
+                wrap: word-wrap;
+            }
+        }
+        @children
+    }
+}
+
+component Step inherits HorizontalLayout {
+    in property <string> num;
+    in property <string> text;
+    spacing: 12px;
+    Rectangle {
+        width: 24px;
+        height: 24px;
+        border-radius: 12px;
+        background: Theme.accent-soft;
+        Text {
+            text: root.num;
+            font-size: 12px;
+            font-weight: 600;
+            color: Theme.accent-hover;
+        }
+    }
+    Text {
+        text: root.text;
+        font-size: 14px;
+        color: Theme.ink-2;
+        wrap: word-wrap;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+}
+
+component Shortcut inherits HorizontalLayout {
+    in property <string> keys;
+    in property <string> action;
+    spacing: 12px;
+    height: 30px;
+    HorizontalLayout {
+        width: 120px;
+        alignment: start;
+        Kbd {
+            text: root.keys;
+            y: 4px;
+        }
+    }
+    Text {
+        text: root.action;
+        font-size: 13px;
+        color: Theme.ink-3;
+        vertical-alignment: center;
+    }
+}
+
+export component SettingsView inherits Flickable {
+    min-height: 0px;
+    max-width: 100000px;
+    max-height: 100000px;
+    private property <string> pasted;
+    VerticalLayout {
+        alignment: start;
+        padding-top: 8px;
+        padding-left: 32px;
+        padding-right: 32px;
+        padding-bottom: 32px;
+        spacing: 24px;
+
+        Text {
+            text: "Settings";
+            font-size: 28px;
+            font-weight: 600;
+            letter-spacing: -0.6px;
+            color: Theme.ink;
+        }
+
+        if !AppState.ffmpeg-ok: Rectangle {
+            border-radius: 18px;
+            background: #C42B1C33;
+            border-width: 1px;
+            border-color: #C42B1C88;
+            HorizontalLayout {
+                padding: 16px;
+                Text {
+                    text: "FFmpeg was not found. Taleglass uses ffmpeg and ffprobe to play and convert audio. Install it from your distribution's package manager (for example: sudo apt install ffmpeg) and restart the app.";
+                    font-size: 13px;
+                    color: Theme.ink;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        Section {
+            title: "Audible";
+            note: AppState.audible-connected ? AppState.audible-account : "Sign in once to see the books you own on Audible. Downloads are saved as regular M4B files with chapters, so they play in any app.";
+
+            if AppState.audible-connected: VerticalLayout {
+                spacing: 12px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    Btn {
+                        kind: "primary";
+                        text: AppState.audible-busy ? "Syncing…" : "Sync library";
+                        icon: Icons.refresh;
+                        enabled: !AppState.audible-busy;
+                        clicked => {
+                            AppState.audible-sync();
+                        }
+                    }
+                    Btn {
+                        kind: "glass";
+                        text: "Sign out";
+                        clicked => {
+                            AppState.audible-sign-out();
+                        }
+                    }
+                }
+            }
+
+            if !AppState.audible-connected && AppState.login-url == "": VerticalLayout {
+                spacing: 14px;
+                Eyebrow {
+                    text: "STORE";
+                    font-size: 11px;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    for m[i] in AppState.marketplaces: Btn {
+                        h: Theme.h-sm;
+                        kind: AppState.marketplace-index == i ? "on" : "glass";
+                        text: m.name;
+                        text-size: 12px;
+                        pad: 12px;
+                        clicked => {
+                            AppState.marketplace-index = i;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    Btn {
+                        kind: "primary";
+                        text: "Sign in with Audible";
+                        icon: Icons.external;
+                        clicked => {
+                            AppState.audible-start-login(AppState.marketplace-index);
+                        }
+                    }
+                }
+            }
+
+            if !AppState.audible-connected && AppState.login-url != "": VerticalLayout {
+                spacing: 14px;
+                Step {
+                    num: "1";
+                    text: "Your browser should now show the Amazon sign-in page. If it didn't open, use the buttons below.";
+                }
+                HorizontalLayout {
+                    padding-left: 36px;
+                    spacing: 8px;
+                    alignment: start;
+                    Btn {
+                        kind: "glass";
+                        h: Theme.h-sm;
+                        text: "Open sign-in page";
+                        icon: Icons.external;
+                        icon-size: 15px;
+                        clicked => {
+                            AppState.open-url(AppState.login-url);
+                        }
+                    }
+                    Btn {
+                        kind: "glass";
+                        h: Theme.h-sm;
+                        text: "Copy link";
+                        clicked => {
+                            AppState.copy-text(AppState.login-url);
+                        }
+                    }
+                }
+                Step {
+                    num: "2";
+                    text: "Sign in. Amazon will finish on a page that says the page could not be found. That's expected.";
+                }
+                Step {
+                    num: "3";
+                    text: "Copy the full address of that page from the browser's address bar and paste it here.";
+                }
+                HorizontalLayout {
+                    padding-left: 36px;
+                    spacing: 8px;
+                    url-field := Field {
+                        horizontal-stretch: 1;
+                        mono: true;
+                        placeholder: "https://www.amazon…/ap/maplanding?…openid.oa2.authorization_code=…";
+                        accepted(t) => {
+                            AppState.audible-finish-login(t);
+                        }
+                    }
+                    Btn {
+                        kind: "primary";
+                        text: AppState.audible-busy ? "Connecting…" : "Connect";
+                        enabled: !AppState.audible-busy;
+                        clicked => {
+                            AppState.audible-finish-login(url-field.text);
+                        }
+                    }
+                    Btn {
+                        kind: "ghost";
+                        text: "Cancel";
+                        clicked => {
+                            AppState.audible-cancel-login();
+                        }
+                    }
+                }
+            }
+
+            if AppState.audible-status != "": Text {
+                text: AppState.audible-status;
+                font-size: 13px;
+                color: Theme.ink-3;
+                wrap: word-wrap;
+            }
+        }
+
+        Section {
+            title: "Folders";
+            note: "Audiobooks in these folders show up in your library. A single M4B, M4A, MP3, Opus or FLAC file is one book; a folder full of MP3s is read as one book with a chapter per file.";
+            for f[i] in AppState.folders: HorizontalLayout {
+                spacing: 12px;
+                height: 40px;
+                Icon {
+                    data: Icons.folder;
+                    tint: Theme.ink-4;
+                }
+                Text {
+                    text: f;
+                    font-size: 13px;
+                    font-family: Theme.mono;
+                    color: Theme.ink;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                }
+                IconBtn {
+                    h: Theme.h-sm;
+                    icon: Icons.close;
+                    label: "Remove folder";
+                    clicked => {
+                        AppState.remove-folder(i);
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                Btn {
+                    kind: "glass";
+                    text: "Add folder";
+                    icon: Icons.folder-plus;
+                    clicked => {
+                        AppState.add-folder();
+                    }
+                }
+                Btn {
+                    kind: "ghost";
+                    text: "Scan again";
+                    icon: Icons.refresh;
+                    clicked => {
+                        AppState.rescan();
+                    }
+                }
+            }
+        }
+
+        Section {
+            title: "Downloads";
+            note: "Books from Audible are downloaded, decrypted with your account's own key and saved here as M4B files.";
+            HorizontalLayout {
+                spacing: 12px;
+                height: 40px;
+                Icon {
+                    data: Icons.folder;
+                    tint: Theme.ink-4;
+                }
+                Text {
+                    text: AppState.download-dir;
+                    font-size: 13px;
+                    font-family: Theme.mono;
+                    color: Theme.ink;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                }
+                Btn {
+                    kind: "glass";
+                    h: Theme.h-sm;
+                    text: "Change";
+                    clicked => {
+                        AppState.choose-download-dir();
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                Btn {
+                    h: Theme.h-sm;
+                    kind: AppState.keep-original ? "tint" : "glass";
+                    text: AppState.keep-original ? "Keeping the original .aaxc files" : "Keep the original .aaxc files";
+                    icon: AppState.keep-original ? Icons.check : "";
+                    icon-size: 15px;
+                    text-size: 13px;
+                    clicked => {
+                        AppState.set-keep-original(!AppState.keep-original);
+                    }
+                }
+            }
+        }
+
+        Section {
+            title: "Keyboard";
+            Shortcut {
+                keys: "Space";
+                action: "Play or pause";
+            }
+            Shortcut {
+                keys: "← / →";
+                action: "Back 15 seconds / forward 30 seconds";
+            }
+            Shortcut {
+                keys: Theme.mod-key + " ← / →";
+                action: "Previous / next chapter";
+            }
+            Shortcut {
+                keys: "B";
+                action: "Add a bookmark";
+            }
+            Shortcut {
+                keys: "[ / ]";
+                action: "Slower / faster";
+            }
+            Shortcut {
+                keys: Theme.mod-key + " K";
+                action: "Search the library";
+            }
+            Shortcut {
+                keys: "Esc";
+                action: "Go back";
+            }
+        }
+    }
+}

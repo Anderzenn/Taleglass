@@ -1,0 +1,922 @@
+// Main window and compact player window.
+
+import { Theme, Icons, OsKind, Metrics } from "theme.slint";
+import { Page, BookItem, ChapterItem, BookmarkItem, GroupItem, NavCollection, Choice, Marketplace } from "types.slint";
+import { AppState } from "state.slint";
+import { Icon, Btn, IconBtn, Eyebrow, Orb, Scrubber, Cover, SearchField, AppMark, TrafficLights, CaptionButtons } from "components.slint";
+import { Sidebar, HomeView, ShelfView, GroupsView, MiniPlayer } from "pages/library.slint";
+import { PlayerView } from "pages/player.slint";
+import { BookView } from "pages/book.slint";
+import { SettingsView } from "pages/settings.slint";
+
+export { Theme, AppState, Page, OsKind, BookItem, ChapterItem, BookmarkItem, GroupItem, NavCollection, Choice, Marketplace }
+
+// Places an orb by its centre and diameter, like a blurred CSS circle.
+component Glow inherits Orb {
+    in property <length> cx;
+    in property <length> cy;
+    in property <length> d;
+    width: d * 1.7;
+    height: d * 1.7;
+    x: cx - self.width / 2;
+    y: cy - self.height / 2;
+}
+
+component Ambient inherits Rectangle {
+    in property <Page> page;
+    in property <color> glow;
+    in property <color> glow2;
+    clip: true;
+    // Library screens
+    if page != Page.player && page != Page.book: Rectangle {
+        Glow {
+            cx: parent.width * 0.24 + 320px;
+            cy: 140px;
+            d: 640px;
+            tint: root.glow;
+            strength: 0.5;
+        }
+        Glow {
+            cx: parent.width + 140px - 280px;
+            cy: 160px + 280px;
+            d: 560px;
+            tint: Theme.orb-blue;
+            strength: 0.38;
+        }
+        Glow {
+            cx: -120px + 280px;
+            cy: parent.height + 220px - 280px;
+            d: 560px;
+            tint: Theme.orb-teal;
+            strength: 0.34;
+        }
+    }
+    // Now playing
+    if page == Page.player: Rectangle {
+        Glow {
+            cx: parent.width * 0.06 + 410px;
+            cy: -120px + 410px;
+            d: 820px;
+            tint: root.glow;
+            strength: 0.55;
+        }
+        Glow {
+            cx: parent.width * 0.30 + 210px;
+            cy: 260px + 210px;
+            d: 420px;
+            tint: root.glow2;
+            strength: 0.22;
+        }
+        Glow {
+            cx: parent.width + 160px - 320px;
+            cy: parent.height + 200px - 320px;
+            d: 640px;
+            tint: Theme.orb-blue;
+            strength: 0.30;
+        }
+    }
+    // Book detail
+    if page == Page.book: Rectangle {
+        Glow {
+            cx: -120px + 360px;
+            cy: -160px + 360px;
+            d: 720px;
+            tint: root.glow;
+            strength: 0.48;
+        }
+        Glow {
+            cx: parent.width * 0.38 + 260px;
+            cy: 40px + 260px;
+            d: 520px;
+            tint: root.glow2;
+            strength: 0.16;
+        }
+        Glow {
+            cx: parent.width + 100px - 300px;
+            cy: parent.height + 180px - 300px;
+            d: 600px;
+            tint: Theme.orb-teal;
+            strength: 0.32;
+        }
+    }
+}
+
+// Invisible strips along the window edges, used for resizing when the app draws its own frame.
+component ResizeEdges inherits Rectangle {
+    private property <length> e: 6px;
+    // 0 n, 1 s, 2 w, 3 e, 4 nw, 5 ne, 6 sw, 7 se
+    TouchArea {
+        x: e;
+        y: 0;
+        width: parent.width - 2 * e;
+        height: e;
+        mouse-cursor: ns-resize;
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down) {
+                AppState.start-resize(0);
+            }
+        }
+    }
+    TouchArea {
+        x: e;
+        y: parent.height - e;
+        width: parent.width - 2 * e;
+        height: e;
+        mouse-cursor: ns-resize;
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down) {
+                AppState.start-resize(1);
+            }
+        }
+    }
+    TouchArea {
+        x: 0;
+        y: e;
+        width: e;
+        height: parent.height - 2 * e;
+        mouse-cursor: ew-resize;
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down) {
+                AppState.start-resize(2);
+            }
+        }
+    }
+    TouchArea {
+        x: parent.width - e;
+        y: e;
+        width: e;
+        height: parent.height - 2 * e;
+        mouse-cursor: ew-resize;
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down) {
+                AppState.start-resize(3);
+            }
+        }
+    }
+    TouchArea {
+        x: 0;
+        y: 0;
+        width: e * 2;
+        height: e * 2;
+        mouse-cursor: nwse-resize;
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down) {
+                AppState.start-resize(4);
+            }
+        }
+    }
+    TouchArea {
+        x: parent.width - e * 2;
+        y: 0;
+        width: e * 2;
+        height: e * 2;
+        mouse-cursor: nesw-resize;
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down) {
+                AppState.start-resize(5);
+            }
+        }
+    }
+    TouchArea {
+        x: 0;
+        y: parent.height - e * 2;
+        width: e * 2;
+        height: e * 2;
+        mouse-cursor: nesw-resize;
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down) {
+                AppState.start-resize(6);
+            }
+        }
+    }
+    TouchArea {
+        x: parent.width - e * 2;
+        y: parent.height - e * 2;
+        width: e * 2;
+        height: e * 2;
+        mouse-cursor: nwse-resize;
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down) {
+                AppState.start-resize(7);
+            }
+        }
+    }
+}
+
+component Divider inherits Rectangle {
+    width: 13px;
+    Rectangle {
+        width: 1px;
+        height: 20px;
+        background: #FFFFFF1F;
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "Taleglass";
+    icon: @image-url("../assets/taleglass.png");
+    no-frame: AppState.custom-chrome;
+    background: Theme.bg;
+    default-font-family: Theme.font;
+    preferred-width: 1360px;
+    preferred-height: 880px;
+    min-width: 880px;
+    min-height: 620px;
+
+    private property <bool> library-page: AppState.page != Page.player && AppState.page != Page.book && AppState.page != Page.settings;
+    private property <color> glow: AppState.page == Page.book ? AppState.detail.ambient : AppState.has-current ? AppState.ambient : #C4572E;
+    private property <color> glow2: AppState.page == Page.book ? AppState.detail.tint : AppState.current.tint;
+    animate glow { duration: 900ms; easing: ease-in-out; }
+    private property <length> popup-x;
+    private property <length> popup-y;
+
+    init => {
+        Metrics.window-width = self.width;
+        Metrics.window-height = self.height;
+        keys.focus();
+    }
+    changed height => {
+        Metrics.window-height = self.height;
+    }
+    changed width => {
+        Metrics.window-width = self.width;
+    }
+    // Keep keyboard shortcuts working after moving between screens.
+    private property <Page> shown-page: AppState.page;
+    changed shown-page => {
+        if (!search.has-focus) {
+            keys.focus();
+        }
+    }
+
+    public function focus-search() {
+        search.grab-focus();
+    }
+
+    keys := FocusScope {
+        key-pressed(e) => {
+            if ((e.modifiers.control || e.modifiers.meta) && (e.text == "k" || e.text == "K" || e.text == "f" || e.text == "F")) {
+                if (AppState.page == Page.player || AppState.page == Page.book || AppState.page == Page.settings) {
+                    AppState.navigate(Page.home);
+                }
+                search.grab-focus();
+                return accept;
+            }
+            if (e.text == " ") {
+                AppState.toggle-play();
+                return accept;
+            }
+            if (e.text == Key.LeftArrow) {
+                if (e.modifiers.control || e.modifiers.meta) {
+                    AppState.prev-chapter();
+                } else {
+                    AppState.skip(-15);
+                }
+                return accept;
+            }
+            if (e.text == Key.RightArrow) {
+                if (e.modifiers.control || e.modifiers.meta) {
+                    AppState.next-chapter();
+                } else {
+                    AppState.skip(30);
+                }
+                return accept;
+            }
+            if (e.text == "b" || e.text == "B") {
+                AppState.add-bookmark();
+                return accept;
+            }
+            if (e.text == "[") {
+                AppState.nudge-speed(-1);
+                return accept;
+            }
+            if (e.text == "]") {
+                AppState.nudge-speed(1);
+                return accept;
+            }
+            if (e.text == Key.Escape) {
+                AppState.go-back();
+                return accept;
+            }
+            return reject;
+        }
+
+        Rectangle {
+            background: AppState.page == Page.player ? #0A0807 : AppState.page == Page.book ? #08080B : Theme.bg;
+            border-radius: AppState.custom-chrome && !AppState.maximized && Theme.platform != OsKind.windows ? 0px : 0px;
+
+            Ambient {
+                page: AppState.page;
+                glow: root.glow;
+                glow2: root.glow2;
+            }
+
+            VerticalLayout {
+                // ── Header ─────────────────────────────────────────
+                header := Rectangle {
+                    height: 56px;
+                    TouchArea {
+                        pointer-event(ev) => {
+                            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left && AppState.custom-chrome) {
+                                AppState.start-drag();
+                            }
+                        }
+                        double-clicked => {
+                            if (AppState.custom-chrome) {
+                                AppState.toggle-maximize();
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-left: root.library-page ? 20px : 16px;
+                        padding-right: Theme.platform == OsKind.windows ? 0px : 8px;
+                        spacing: 12px;
+                        if Theme.platform == OsKind.macos && AppState.custom-chrome: TrafficLights {
+                            close => {
+                                AppState.close-window();
+                            }
+                            minimize => {
+                                AppState.minimize();
+                            }
+                            zoom => {
+                                AppState.toggle-maximize();
+                            }
+                        }
+
+                        // Library header: logo, search
+                        if root.library-page: HorizontalLayout {
+                            width: 212px;
+                            spacing: 10px;
+                            AppMark {
+                                y: (parent.height - self.height) / 2;
+                            }
+                            Text {
+                                text: "Taleglass";
+                                font-size: 17px;
+                                font-weight: 600;
+                                letter-spacing: -0.34px;
+                                color: Theme.ink;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        // Back button on other screens
+                        if !root.library-page: VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            Btn {
+                                kind: "glass";
+                                h: Theme.h-sm;
+                                text: "Library";
+                                icon: Icons.chevron-left;
+                                icon-size: 18px;
+                                gap: 4px;
+                                pad: 14px;
+                                pad-left: 8px;
+                                clicked => {
+                                    AppState.go-back();
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            // search, centred
+                            search := SearchField {
+                                visible: root.library-page;
+                                width: min(560px, parent.width);
+                                // Centre on the window, as long as it fits.
+                                x: max(0px, min(parent.width - self.width, (header.width - self.width) / 2 - parent.x));
+                                y: (parent.height - self.height) / 2;
+                                placeholder: "Search titles, authors, narrators…";
+                                shortcut: Theme.mod-key + " K";
+                                text <=> AppState.search-text;
+                                edited(t) => {
+                                    AppState.search(t);
+                                }
+                                escape => {
+                                    self.text = "";
+                                    AppState.search("");
+                                    self.drop-focus();
+                                    keys.focus();
+                                }
+                            }
+                            if AppState.page == Page.player: Eyebrow {
+                                text: "NOW PLAYING";
+                                color: Theme.ink-3;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            if AppState.page == Page.book || AppState.page == Page.settings: Text {
+                                x: 0;
+                                text: AppState.breadcrumb;
+                                font-size: 13px;
+                                color: Theme.ink-4;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+
+                        HorizontalLayout {
+                            horizontal-stretch: 0;
+                            spacing: 4px;
+                            alignment: end;
+                            if AppState.page == Page.player: IconBtn {
+                                h: Theme.h-sm;
+                                y: (parent.height - self.height) / 2;
+                                icon: Icons.shrink;
+                                label: "Switch to compact player";
+                                clicked => {
+                                    AppState.open-compact();
+                                }
+                            }
+                            if root.library-page: IconBtn {
+                                h: Theme.h-sm;
+                                y: (parent.height - self.height) / 2;
+                                icon: Icons.settings;
+                                label: "Settings";
+                                clicked => {
+                                    AppState.navigate(Page.settings);
+                                }
+                            }
+                            if AppState.custom-chrome && Theme.platform != OsKind.macos: Divider { }
+                            if AppState.custom-chrome && Theme.platform != OsKind.macos: CaptionButtons {
+                                y: Theme.platform == OsKind.windows ? 0px : (parent.height - 40px) / 2;
+                                height: Theme.platform == OsKind.windows ? 56px : 40px;
+                                minimize => {
+                                    AppState.minimize();
+                                }
+                                maximize => {
+                                    AppState.toggle-maximize();
+                                }
+                                close => {
+                                    AppState.close-window();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── Content ────────────────────────────────────────
+                if root.library-page: HorizontalLayout {
+                    vertical-stretch: 1;
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 16px;
+                    Sidebar { }
+                    if AppState.page == Page.home: HomeView {
+                        horizontal-stretch: 1;
+                    }
+                    if AppState.page == Page.library || AppState.page == Page.downloaded || AppState.page == Page.collection || AppState.page == Page.search: ShelfView {
+                        horizontal-stretch: 1;
+                    }
+                    if AppState.page == Page.series || AppState.page == Page.authors || AppState.page == Page.narrators: GroupsView {
+                        horizontal-stretch: 1;
+                    }
+                }
+                if root.library-page && AppState.has-current: Rectangle {
+                    height: 76px + 32px;
+                    MiniPlayer {
+                        x: 16px;
+                        y: 16px;
+                        width: parent.width - 32px;
+                        show-outputs(px, py) => {
+                            root.popup-x = px - 220px;
+                            root.popup-y = py - 12px - min(6, AppState.outputs.length) * 44px - 16px;
+                            outputs-popup.show();
+                        }
+                    }
+                }
+                if root.library-page && !AppState.has-current: Rectangle {
+                    height: 16px;
+                }
+                if AppState.page == Page.player: PlayerView {
+                    vertical-stretch: 1;
+                }
+                if AppState.page == Page.book: BookView {
+                    vertical-stretch: 1;
+                    show-collections(px, py) => {
+                        root.popup-x = px;
+                        root.popup-y = py;
+                        collections-popup.show();
+                    }
+                }
+                if AppState.page == Page.settings: SettingsView {
+                    vertical-stretch: 1;
+                }
+            }
+
+            // Toast
+            if AppState.toast != "": Rectangle {
+                y: parent.height - (root.library-page && AppState.has-current ? 132px : 40px) - self.height;
+                x: (parent.width - self.width) / 2;
+                height: 44px;
+                width: min(parent.width - 64px, toast-text.preferred-width + 40px);
+                border-radius: 22px;
+                background: #1C1E28F0;
+                border-width: 1px;
+                border-color: #FFFFFF24;
+                drop-shadow-blur: 30px;
+                drop-shadow-color: #00000099;
+                toast-text := Text {
+                    text: AppState.toast;
+                    font-size: 13px;
+                    color: Theme.ink;
+                    overflow: elide;
+                    width: parent.width - 40px;
+                    horizontal-alignment: center;
+                }
+            }
+
+            if AppState.custom-chrome && !AppState.maximized: ResizeEdges { }
+        }
+    }
+
+    outputs-popup := PopupWindow {
+        x: root.popup-x;
+        y: root.popup-y;
+        width: 260px;
+        Rectangle {
+            border-radius: 16px;
+            background: #1A1C25F5;
+            border-width: 1px;
+            border-color: #FFFFFF24;
+            drop-shadow-blur: 30px;
+            drop-shadow-color: #000000AA;
+            VerticalLayout {
+                padding: 8px;
+                spacing: 2px;
+                Text {
+                    // label
+                    text: "Audio output";
+                    font-size: 12px;
+                    color: Theme.muted;
+                    height: 28px;
+                    vertical-alignment: center;
+                }
+                for o[i] in AppState.outputs: Rectangle {
+                    height: 40px;
+                    border-radius: 10px;
+                    background: ota.has-hover ? #FFFFFF14 : transparent;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 10px;
+                        Text {
+                            text: o.label;
+                            font-size: 13px;
+                            color: o.selected ? Theme.accent-hover : Theme.ink;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+                        if o.selected: Icon {
+                            data: Icons.check;
+                            size: 16px;
+                            tint: Theme.accent;
+                        }
+                    }
+                    ota := TouchArea {
+                        clicked => {
+                            AppState.pick-output(i);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    collections-popup := PopupWindow {
+        x: root.popup-x;
+        y: root.popup-y;
+        width: 260px;
+        Rectangle {
+            border-radius: 16px;
+            background: #1A1C25F5;
+            border-width: 1px;
+            border-color: #FFFFFF24;
+            drop-shadow-blur: 30px;
+            drop-shadow-color: #000000AA;
+            VerticalLayout {
+                padding: 8px;
+                spacing: 2px;
+                Text {
+                    // label
+                    text: AppState.detail-collections.length == 0 ? "Create a collection from the sidebar first." : "Add to collection";
+                    font-size: 12px;
+                    color: Theme.muted;
+                    height: 28px;
+                    vertical-alignment: center;
+                }
+                for c in AppState.detail-collections: Rectangle {
+                    height: 40px;
+                    border-radius: 10px;
+                    background: cta.has-hover ? #FFFFFF14 : transparent;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 10px;
+                        Rectangle {
+                            width: 18px;
+                            Rectangle {
+                                width: 10px;
+                                height: 10px;
+                                border-radius: 3px;
+                                background: c.colour;
+                            }
+                        }
+                        Text {
+                            text: c.name;
+                            font-size: 13px;
+                            color: Theme.ink;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+                        if c.count > 0: Icon {
+                            data: Icons.check;
+                            size: 16px;
+                            tint: Theme.accent;
+                        }
+                    }
+                    cta := TouchArea {
+                        clicked => {
+                            AppState.toggle-collection(AppState.detail.id, c.id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The small always-on-top player.
+export component CompactWindow inherits Window {
+    title: "Taleglass";
+    icon: @image-url("../assets/taleglass.png");
+    no-frame: true;
+    always-on-top: AppState.compact-pinned;
+    background: #0B0908;
+    default-font-family: Theme.font;
+    width: 400px;
+    height: 680px;
+
+    private property <color> glow: AppState.ambient;
+    animate glow { duration: 900ms; }
+
+    FocusScope {
+        key-pressed(e) => {
+            if (e.text == " ") {
+                AppState.toggle-play();
+                return accept;
+            }
+            if (e.text == Key.LeftArrow) {
+                AppState.skip(-15);
+                return accept;
+            }
+            if (e.text == Key.RightArrow) {
+                AppState.skip(30);
+                return accept;
+            }
+            return reject;
+        }
+        Rectangle {
+            clip: true;
+            Glow {
+                cx: -80px + 240px;
+                cy: -60px + 240px;
+                d: 480px;
+                tint: root.glow;
+                strength: 0.6;
+            }
+            Glow {
+                cx: parent.width + 140px - 190px;
+                cy: parent.height + 120px - 190px;
+                d: 380px;
+                tint: Theme.orb-blue;
+                strength: 0.35;
+            }
+            Rectangle {
+                background: #14121461;
+                border-width: 1px;
+                border-color: #FFFFFF1F;
+            }
+
+            TouchArea {
+                height: 56px;
+                y: 0;
+                pointer-event(ev) => {
+                    if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                        AppState.start-drag();
+                    }
+                }
+            }
+
+            VerticalLayout {
+                padding-top: 12px;
+                padding-left: 20px;
+                padding-right: 20px;
+                padding-bottom: 20px;
+                HorizontalLayout {
+                    height: 44px;
+                    IconBtn {
+                        icon: Icons.expand;
+                        label: "Expand to full player";
+                        clicked => {
+                            AppState.close-compact();
+                        }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        Rectangle {
+                            width: 40px;
+                            height: 5px;
+                            border-radius: 3px;
+                            background: #FFFFFF47;
+                        }
+                    }
+                    IconBtn {
+                        h: Theme.h-sm;
+                        y: 4px;
+                        icon: Icons.pin;
+                        icon-size: 16px;
+                        label: AppState.compact-pinned ? "Unpin from top" : "Keep on top";
+                        tint: AppState.compact-pinned ? Theme.accent-hover : Theme.ink-2;
+                        clicked => {
+                            AppState.set-pinned(!AppState.compact-pinned);
+                        }
+                    }
+                    IconBtn {
+                        h: Theme.h-sm;
+                        y: 4px;
+                        icon: Icons.close;
+                        label: "Close compact player";
+                        clicked => {
+                            AppState.close-window();
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 12px;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 296px;
+                        height: 296px;
+                        border-radius: 24px;
+                        background: AppState.current.tint;
+                        drop-shadow-blur: 70px;
+                        drop-shadow-offset-y: 36px;
+                        drop-shadow-color: AppState.current.ambient.with-alpha(0.75);
+                        Cover {
+                            width: parent.width;
+                            height: parent.height;
+                            border-radius: 24px;
+                            book: AppState.current;
+                            title-size: 29px;
+                            inset: 24px;
+                            show-author: true;
+                            author-size: 12px;
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 20px;
+                }
+                Text {
+                    text: AppState.current.title;
+                    font-size: 20px;
+                    font-weight: 600;
+                    letter-spacing: -0.4px;
+                    color: Theme.ink;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+                Rectangle {
+                    height: 6px;
+                }
+                Text {
+                    text: AppState.chapter-short;
+                    font-size: 13px;
+                    color: Theme.ink-2;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+                Rectangle {
+                    height: 14px;
+                }
+                Scrubber {
+                    value: AppState.chapter-progress;
+                    fill: Theme.accent;
+                    track: #FFFFFF2E;
+                    seek(v) => {
+                        AppState.seek-chapter(v);
+                    }
+                }
+                HorizontalLayout {
+                    Text {
+                        text: AppState.elapsed;
+                        font-size: 12px;
+                        font-family: Theme.mono;
+                        color: Theme.ink-2;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: AppState.remaining;
+                        font-size: 12px;
+                        font-family: Theme.mono;
+                        color: Theme.ink-2;
+                    }
+                }
+                Rectangle {
+                    height: 10px;
+                }
+                HorizontalLayout {
+                    height: 72px;
+                    spacing: 20px;
+                    alignment: center;
+                    IconBtn {
+                        h: Theme.h-lg;
+                        y: 10px;
+                        icon: Icons.back;
+                        icon-size: 28px;
+                        weight: 1.5;
+                        badge: "15";
+                        tint: Theme.ink;
+                        label: "Back 15 seconds";
+                        clicked => {
+                            AppState.skip(-15);
+                        }
+                    }
+                    IconBtn {
+                        h: Theme.h-xl;
+                        kind: "primary";
+                        icon: AppState.playing ? Icons.pause : Icons.play;
+                        icon-filled: true;
+                        icon-size: 26px;
+                        label: AppState.playing ? "Pause" : "Play";
+                        clicked => {
+                            AppState.toggle-play();
+                        }
+                    }
+                    IconBtn {
+                        h: Theme.h-lg;
+                        y: 10px;
+                        icon: Icons.forward;
+                        icon-size: 28px;
+                        weight: 1.5;
+                        badge: "30";
+                        tint: Theme.ink;
+                        label: "Forward 30 seconds";
+                        clicked => {
+                            AppState.skip(30);
+                        }
+                    }
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Btn {
+                        horizontal-stretch: 1;
+                        kind: "glass";
+                        text: AppState.speed-label;
+                        icon: Icons.gauge;
+                        icon-size: 15px;
+                        mono: true;
+                        text-size: 12px;
+                        gap: 6px;
+                        pad: 12px;
+                        clicked => {
+                            AppState.cycle-speed();
+                        }
+                    }
+                    Btn {
+                        horizontal-stretch: 1;
+                        kind: AppState.sleep-active ? "tint" : "glass";
+                        text: AppState.sleep-active ? AppState.sleep-label : "Sleep";
+                        icon: Icons.moon;
+                        icon-size: 15px;
+                        text-size: 12px;
+                        gap: 6px;
+                        pad: 12px;
+                        clicked => {
+                            AppState.cycle-sleep();
+                        }
+                    }
+                    IconBtn {
+                        kind: "glass";
+                        icon: Icons.bookmark-plus;
+                        icon-size: 16px;
+                        label: "Add bookmark";
+                        clicked => {
+                            AppState.add-bookmark();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

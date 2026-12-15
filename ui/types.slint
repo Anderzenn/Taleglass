@@ -1,0 +1,75 @@
+// Data passed from Rust to the UI.
+
+export enum Page { home, library, series, authors, narrators, downloaded, collection, search, book, player, settings }
+
+export struct BookItem {
+    id: int,
+    title: string,
+    title-upper: string,
+    author: string,
+    author-upper: string,
+    narrator: string,
+    series: string,
+    series-label: string,      // "Tidewright Saga, Book 2"
+    // Cover art. When `has-cover` is false a typographic cover is drawn from the colours below.
+    cover: image,
+    has-cover: bool,
+    tint: color,               // cover background
+    shape: color,              // cover motif
+    ink: color,                // text on the cover
+    pattern: int,              // which motif to draw (0–4)
+    ambient: color,            // colour used for the window's glow
+    progress: float,           // 0..1
+    duration: string,          // "14 h 38 m"
+    left: string,              // "4 h 12 m left"
+    status: string,            // "Finished", "Listening", "Not started", "In your Audible library"
+    on-disk: bool,             // playable right now
+    remote: bool,              // comes from Audible
+    downloading: bool,
+    download-progress: float,
+    download-label: string,
+    finished: bool,
+}
+
+export struct ChapterItem {
+    index: int,
+    num: string,
+    title: string,
+    duration: string,
+    state: int,                // 0 listened, 1 current, 2 still to come
+    progress: float,           // listened part of this chapter
+}
+
+export struct BookmarkItem {
+    id: int,
+    chapter: string,
+    time: string,
+    note: string,
+}
+
+export struct GroupItem {
+    key: string,
+    name: string,
+    detail: string,
+    count: int,
+    front: BookItem,
+    back-tint: color,
+    segments: [float],         // per-book progress, for series
+}
+
+export struct NavCollection {
+    id: int,
+    name: string,
+    colour: color,
+    count: int,
+}
+
+export struct Choice {
+    label: string,
+    selected: bool,
+}
+
+export struct Marketplace {
+    code: string,
+    name: string,
+}

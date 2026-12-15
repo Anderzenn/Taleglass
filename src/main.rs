@@ -1,0 +1,75 @@
+// Hide the console window on Windows release builds.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+mod app;
+mod audible;
+mod config;
+mod library;
+mod media_keys;
+mod player;
+mod util;
+
+use anyhow::Result;
+use slint::ComponentHandle;
+use std::time::Duration;
+
+slint::include_modules!();
+
+fn main() -> Result<()> {
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("taleglass=info")).init();
+
+    let paths = config::Paths::new()?;
+    let ffmpeg_ok = library::probe::ffmpeg_available();
+    if !ffmpeg_ok {
+        log::warn!("ffmpeg/ffprobe not found on PATH");
+    }
+
+    let main = MainWindow::new()?;
+    let compact = CompactWindow::new()?;
+
+    let platform = if cfg!(target_os = "macos") {
+        OsKind::Macos
+    } else if cfg!(target_os = "windows") {
+        OsKind::Windows
+    } else {
+        OsKind::Linux
+    };
+    // Draw our own title bar unless asked not to.
+    let custom_chrome = std::env::var("TALEGLASS_SYSTEM_TITLEBAR").map(|v| v.is_empty() || v == "0").unwrap_or(true);
+    for theme in [main.global::<Theme>(), compact.global::<Theme>()] {
+        theme.set_platform(platform);
+    }
+    for st in [main.global::<AppState>(), compact.global::<AppState>()] {
+        st.set_custom_chrome(custom_chrome);
+    }
+
+    main.window().on_close_requested(|| {
+        app::with_app(|a| a.shutdown());
+        let _ = slint::quit_event_loop();
+        slint::CloseRequestResponse::HideWindow
+    });
+    compact.window().on_close_requested(|| {
+        app::with_app(|a| a.shutdown());
+        let _ = slint::quit_event_loop();
+        slint::CloseRequestResponse::HideWindow
+    });
+
+    app::App::install(main.clone_strong(), compact.clone_strong(), paths, ffmpeg_ok)?;
+
+    let timer = slint::Timer::default();
+    timer.start(slint::TimerMode::Repeated, Duration::from_millis(250), || {
+        app::with_app(|a| a.tick());
+    });
+
+    main.show()?;
+    // Some window managers (and none at all) start at the minimum size; ask for the real one.
+    let weak = main.as_weak();
+    slint::Timer::single_shot(Duration::from_millis(50), move || {
+        if let Some(w) = weak.upgrade() {
+            w.window().set_size(slint::LogicalSize::new(1360.0, 880.0));
+        }
+    });
+    slint::run_event_loop_until_quit()?;
+    app::with_app(|a| a.shutdown());
+    Ok(())
+}

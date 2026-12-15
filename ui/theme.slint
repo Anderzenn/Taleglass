@@ -1,0 +1,110 @@
+// Design tokens for the "Ambient Glass" look.
+// Colours, type sizes and control heights live here so every screen draws from one place.
+
+import "fonts/Geist-Regular.ttf";
+import "fonts/Geist-Medium.ttf";
+import "fonts/Geist-SemiBold.ttf";
+import "fonts/Geist-Bold.ttf";
+import "fonts/GeistMono-Regular.ttf";
+import "fonts/GeistMono-Medium.ttf";
+
+export enum OsKind { linux, macos, windows }
+
+export global Metrics {
+    in-out property <length> window-width: 1360px;
+    in-out property <length> window-height: 880px;
+}
+
+export global Theme {
+    // Surfaces
+    out property <color> bg: #07080C;
+    out property <color> glass: #12141C8C;          // rgba(18,20,28,.55)
+    out property <color> glass-soft: #12141C80;     // rgba(18,20,28,.50)
+    out property <color> glass-bar: #181A249E;      // rgba(24,26,36,.62)
+    out property <color> line: #FFFFFF17;           // rgba(255,255,255,.09)
+    out property <color> line-strong: #FFFFFF1C;    // rgba(255,255,255,.11)
+    out property <color> fill-1: #FFFFFF0F;         // .06
+    out property <color> fill-2: #FFFFFF12;         // .07
+    out property <color> fill-3: #FFFFFF1F;         // .12
+    out property <color> track: #FFFFFF24;          // .14
+
+    // Text
+    out property <color> ink: #F2F4F8;
+    out property <color> ink-2: #D5D9E3;
+    out property <color> ink-3: #C9CEDA;
+    out property <color> ink-4: #B9BFCC;
+    out property <color> ink-5: #B4BACA;
+    out property <color> ink-6: #A9AFBE;
+    out property <color> muted: #9AA1B2;
+
+    // Accent: only for actions and progress
+    out property <color> accent: #FFB46B;
+    out property <color> accent-hover: #FFC48A;
+    out property <color> accent-ink: #1A0F06;
+    out property <color> accent-soft: #FFB46B29;    // .16
+    out property <color> accent-line: #FFB46B61;    // .38
+    out property <color> accent-text: #FFD3A8;
+    out property <color> ok: #6FD3B4;
+    out property <color> ok-soft: #6FD3B424;
+    out property <color> ok-text: #9BE6CC;
+    out property <color> danger: #C42B1C;
+
+    // Secondary ambient orbs (the first orb follows the book that is playing)
+    out property <color> orb-blue: #3B4CCA;
+    out property <color> orb-teal: #1F7A6A;
+
+    // Control heights: small, default, large and the play button
+    out property <length> h-sm: 36px;
+    out property <length> h-md: 44px;
+    out property <length> h-lg: 52px;
+    out property <length> h-xl: 72px;
+
+    out property <string> font: "Geist";
+    out property <string> mono: "Geist Mono";
+
+    in-out property <OsKind> platform: OsKind.linux;
+    out property <string> mod-key: platform == OsKind.macos ? "⌘" : "Ctrl";
+}
+
+// Lucide icon outlines (ISC licence), 24×24 view box.
+// Circles and rectangles are written out as path commands.
+export global Icons {
+    out property <string> search: "M21 21 L16.66 16.66 M3 11 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0";
+    out property <string> settings: "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915 M9 12 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0";
+    out property <string> home: "M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8 M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
+    out property <string> library: "M16 6 L20 20 M12 6v14 M8 8v12 M4 4v16";
+    out property <string> layers: "M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12 M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17";
+    out property <string> user: "M7 8 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 M20 21a8 8 0 0 0-16 0";
+    out property <string> mic: "M12 19v3 M19 10v2a7 7 0 0 1-14 0v-2 M12 2 a3 3 0 0 1 3 3 v7 a3 3 0 0 1 -6 0 v-7 a3 3 0 0 1 3 -3 z";
+    out property <string> download: "M12 15V3 M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10 l5 5 l5 -5";
+    out property <string> plus: "M5 12h14 M12 5v14";
+    out property <string> play: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z";
+    out property <string> pause: "M15 3 h3 a1 1 0 0 1 1 1 v16 a1 1 0 0 1 -1 1 h-3 a1 1 0 0 1 -1 -1 v-16 a1 1 0 0 1 1 -1 z M6 3 h3 a1 1 0 0 1 1 1 v16 a1 1 0 0 1 -1 1 h-3 a1 1 0 0 1 -1 -1 v-16 a1 1 0 0 1 1 -1 z";
+    out property <string> bookmark: "M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z";
+    out property <string> bookmark-plus: "M12 7v6 M15 10H9 M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z";
+    out property <string> chapters: "M16 5H3 M11 12H3 M11 19H3 M21 16V5 M15 16 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0";
+    out property <string> chevron-right: "M9 18 l6 -6 l-6 -6";
+    out property <string> chevron-left: "M15 18 l-6 -6 l6 -6";
+    out property <string> back: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5";
+    out property <string> forward: "M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8 M21 3v5h-5";
+    out property <string> moon: "M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401";
+    out property <string> headphones: "M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3";
+    out property <string> expand: "M15 3h6v6 M21 3 l-7 7 M3 21 l7 -7 M9 21H3v-6";
+    out property <string> shrink: "M14 10 l7 -7 M20 10h-6V4 M3 21 l7 -7 M4 14h6v6";
+    out property <string> skip-back: "M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z M3 20V4";
+    out property <string> skip-forward: "M21 4v16 M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z";
+    out property <string> gauge: "M12 14 l4 -4 M3.34 19a10 10 0 1 1 17.32 0";
+    out property <string> pencil: "M13 21h8 M15 5 l4 4 M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z";
+    out property <string> pin: "M12 17v5 M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z";
+    out property <string> close: "M18 6 L6 18 M6 6 l12 12";
+    out property <string> minus: "M5 12h14";
+    out property <string> square: "M5 3 h14 a2 2 0 0 1 2 2 v14 a2 2 0 0 1 -2 2 h-14 a2 2 0 0 1 -2 -2 v-14 a2 2 0 0 1 2 -2 z";
+    out property <string> circle-check: "M2 12 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0 M16 9 l-5.5 5.5 L8 12";
+    out property <string> folder-plus: "M12 10v6 M9 13h6 M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z";
+    out property <string> offline: "M10 18h.01 M12 2v8 M15 7 l-3 3 l-3 -3 M6 18h.01 M4 14 h16 a2 2 0 0 1 2 2 v4 a2 2 0 0 1 -2 2 h-16 a2 2 0 0 1 -2 -2 v-4 a2 2 0 0 1 2 -2 z";
+    out property <string> refresh: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5";
+    out property <string> external: "M15 3h6v6 M10 14 L21 3 M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6";
+    out property <string> trash: "M3 6h18 M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6 M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2";
+    out property <string> check: "M20 6 L9 17 l-5 -5";
+    out property <string> folder: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z";
+}

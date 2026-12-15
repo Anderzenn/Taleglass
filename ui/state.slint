@@ -1,0 +1,155 @@
+// Everything the Rust side reads from or writes to the UI goes through this global.
+
+import { Page, BookItem, ChapterItem, BookmarkItem, GroupItem, NavCollection, Choice, Marketplace } from "types.slint";
+
+export global AppState {
+    // ── Navigation ────────────────────────────────────────────────
+    in-out property <Page> page: Page.home;
+    in property <string> shelf-title;
+    in property <string> shelf-subtitle;
+    in property <string> breadcrumb;
+    callback navigate(Page);
+    callback go-back();
+
+    // ── Window ────────────────────────────────────────────────────
+    in property <bool> custom-chrome: true;
+    in property <bool> maximized;
+    callback start-drag();
+    callback start-resize(int);
+    callback minimize();
+    callback toggle-maximize();
+    callback close-window();
+    callback open-compact();
+    callback close-compact();
+    in-out property <bool> compact-pinned: true;
+    callback set-pinned(bool);
+
+    // ── Library ───────────────────────────────────────────────────
+    in property <bool> library-empty: true;
+    in property <[BookItem]> recent;
+    in property <[BookItem]> up-next;
+    in property <[BookItem]> shelf;
+    in property <[GroupItem]> series-progress;
+    in property <[GroupItem]> groups;
+    in property <[NavCollection]> collections;
+    in property <int> active-collection: -1;
+    in property <int> count-library;
+    in property <int> count-series;
+    in property <int> count-downloaded;
+    in property <string> storage-label;
+    in property <float> storage-used;
+    in-out property <string> search-text;
+    callback search(string);
+    callback open-book(int);
+    callback play-book(int);
+    callback open-group(string);
+    callback open-collection(int);
+    callback new-collection(string);
+    callback rename-collection(int, string);
+    callback delete-collection(int);
+
+    // ── Now playing ───────────────────────────────────────────────
+    in property <bool> has-current;
+    in property <BookItem> current;
+    in property <color> ambient: #C4572E;
+    in property <bool> playing;
+    in property <string> chapter-label;   // "Chapter 14 · The Drowned Archive"
+    in property <string> chapter-short;   // "Ch. 14 · The Drowned Archive"
+    in-out property <int> chapter-index;
+    in property <string> elapsed;         // position in chapter
+    in property <string> remaining;       // "−21:40"
+    in property <string> book-left;       // "4 h 12 m left in book"
+    in property <float> chapter-progress;
+    in property <float> book-progress;
+    in property <[float]> wave;
+    in property <[ChapterItem]> chapters;
+    in property <string> chapter-count;   // "31 chapters"
+    in property <[BookmarkItem]> bookmarks;
+    in property <BookmarkItem> latest-bookmark;
+    in property <bool> has-bookmark;
+    in property <[Choice]> speeds;
+    in property <[Choice]> sleeps;
+    in property <string> speed-label: "1.0×";
+    in property <string> sleep-label: "Off";
+    in property <bool> sleep-active;
+    in property <[Choice]> outputs;
+    in property <string> output-label: "System default";
+    in property <[string]> details-keys;
+    in property <[string]> details-values;
+    in-out property <int> player-tab: 0;
+    in property <string> player-error;
+    callback toggle-play();
+    callback skip(int);
+    callback prev-chapter();
+    callback next-chapter();
+    callback seek-chapter(float);
+    callback seek-book(float);
+    callback pick-chapter(int);
+    callback pick-speed(int);
+    callback pick-sleep(int);
+    callback cycle-speed();
+    callback nudge-speed(int);
+    callback cycle-sleep();
+    callback pick-output(int);
+    callback add-bookmark();
+    callback play-bookmark(int);
+    callback delete-bookmark(int);
+    callback save-note(int, string);
+
+    // ── Book detail ───────────────────────────────────────────────
+    in property <BookItem> detail;
+    in property <string> detail-eyebrow;   // "Tidewright Saga · Book 2"
+    in property <string> detail-description;
+    in property <[string]> detail-tags;
+    in property <string> detail-file;      // "Offline · M4B · 412 MB"
+    in property <string> detail-length;
+    in property <string> detail-chapters;
+    in property <string> detail-left;
+    in property <string> detail-speed;
+    in property <string> detail-percent;
+    in property <[ChapterItem]> detail-segments;
+    in property <string> detail-resume;    // "Resume · Ch. 14"
+    in property <string> detail-series;
+    in property <string> detail-series-note;
+    in property <[BookItem]> detail-series-books;
+    in property <string> detail-narrator;
+    in property <[BookItem]> detail-narrator-books;
+    in property <[NavCollection]> detail-collections;   // count = 1 when the book is in it
+    callback download(int);
+    callback cancel-download(int);
+    callback remove-download(int);
+    callback toggle-collection(int, int);
+    callback show-author(string);
+    callback show-narrator(string);
+    callback show-series(string);
+    callback mark-finished(int, bool);
+
+    // ── Settings and Audible ──────────────────────────────────────
+    in property <bool> audible-connected;
+    in property <string> audible-account;
+    in property <[Marketplace]> marketplaces;
+    in-out property <int> marketplace-index;
+    in property <string> login-url;
+    in property <string> audible-status;
+    in property <bool> audible-busy;
+    callback audible-start-login(int);
+    callback audible-finish-login(string);
+    callback audible-cancel-login();
+    callback audible-sync();
+    callback audible-sign-out();
+    callback open-url(string);
+    callback copy-text(string);
+    in property <[string]> folders;
+    callback add-folder();
+    callback remove-folder(int);
+    callback rescan();
+    in property <string> download-dir;
+    callback choose-download-dir();
+    in property <bool> keep-original;
+    callback set-keep-original(bool);
+    in property <bool> ffmpeg-ok: true;
+
+    // ── Feedback ──────────────────────────────────────────────────
+    in property <string> toast;
+    in property <int> toast-serial;
+}

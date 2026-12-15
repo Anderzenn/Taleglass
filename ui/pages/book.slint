@@ -1,0 +1,461 @@
+// Book detail: cover, actions, metadata, per-chapter progress, the rest of the series and more from the narrator.
+
+import { Theme, Icons } from "../theme.slint";
+import { Page, BookItem, NavCollection } from "../types.slint";
+import { AppState } from "../state.slint";
+import { Icon, Btn, IconBtn, Eyebrow, Chip, Cover } from "../components.slint";
+
+component Stat inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> mono;
+    height: 70px;
+    border-radius: 16px;
+    background: #FFFFFF0D;
+    border-width: 1px;
+    border-color: #FFFFFF12;
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        alignment: center;
+        spacing: 4px;
+        Text {
+            text: root.label;
+            font-size: 12px;
+            color: Theme.ink-5;
+        }
+        Text {
+            text: root.value;
+            font-size: 17px;
+            font-weight: 600;
+            font-family: root.mono ? Theme.mono : Theme.font;
+            color: Theme.ink;
+            overflow: elide;
+        }
+    }
+}
+
+component MiniShelf inherits Rectangle {
+    in property <[BookItem]> books;
+    in property <bool> show-status;
+    private property <length> gap: 16px;
+    private property <length> tile: min(170px, (self.width - gap * 3) / 4);
+    height: books.length == 0 ? 40px : tile + 30px;
+    if books.length == 0: Text {
+        x: 0;
+        text: "Nothing else in your library yet.";
+        font-size: 13px;
+        color: Theme.ink-5;
+    }
+    for b[i] in books: Rectangle {
+        visible: i < 4;
+        x: i * (root.tile + root.gap);
+        y: 0;
+        width: root.tile;
+        height: root.tile + 30px;
+        Rectangle {
+            y: 0;
+            height: root.tile;
+            border-radius: 14px;
+            background: b.tint;
+            border-width: b.id == AppState.detail.id ? 2px : 0px;
+            border-color: Theme.accent;
+            Cover {
+                width: parent.width;
+                height: parent.height;
+                border-radius: 14px;
+                book: b;
+                title-size: 12px;
+                inset: 10px;
+            }
+            if b.id == AppState.detail.id: Rectangle {
+                border-radius: 14px;
+                border-width: 2px;
+                border-color: Theme.accent;
+            }
+        }
+        Text {
+            y: root.tile + 8px;
+            width: parent.width;
+            text: root.show-status ? b.status : b.author;
+            font-size: 13px;
+            font-weight: 500;
+            color: b.id == AppState.detail.id ? Theme.accent-hover : Theme.ink;
+            overflow: elide;
+        }
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                AppState.open-book(b.id);
+            }
+        }
+    }
+}
+
+export component BookView inherits Flickable {
+    // Take whatever space the window has; never ask the window to shrink.
+    min-height: 0px;
+    max-width: 100000px;
+    max-height: 100000px;
+    callback show-collections(length, length);
+    private property <bool> read-more;
+    VerticalLayout {
+        alignment: start;
+        padding-top: 8px;
+        padding-left: 32px;
+        padding-right: 32px;
+        padding-bottom: 32px;
+        spacing: 24px;
+
+        Rectangle {
+            border-radius: 32px;
+            background: #12101480;
+            border-width: 1px;
+            border-color: Theme.line;
+            HorizontalLayout {
+                padding: 32px;
+                spacing: 40px;
+                VerticalLayout {
+                    width: 300px;
+                    spacing: 14px;
+                    alignment: start;
+                    Rectangle {
+                        height: 300px;
+                        border-radius: 22px;
+                        background: AppState.detail.tint;
+                        drop-shadow-blur: 80px;
+                        drop-shadow-offset-y: 36px;
+                        drop-shadow-color: AppState.detail.ambient.with-alpha(0.7);
+                        Cover {
+                            width: parent.width;
+                            height: parent.height;
+                            border-radius: 22px;
+                            book: AppState.detail;
+                            title-size: 30px;
+                            inset: 24px;
+                            show-author: true;
+                            author-size: 12px;
+                        }
+                    }
+                    if AppState.detail.on-disk: Btn {
+                        kind: "primary";
+                        h: Theme.h-lg;
+                        text: AppState.detail-resume;
+                        icon: Icons.play;
+                        icon-filled: true;
+                        clicked => {
+                            AppState.play-book(AppState.detail.id);
+                        }
+                    }
+                    if !AppState.detail.on-disk && !AppState.detail.downloading: Btn {
+                        kind: "primary";
+                        h: Theme.h-lg;
+                        text: "Download to listen";
+                        icon: Icons.download;
+                        clicked => {
+                            AppState.download(AppState.detail.id);
+                        }
+                    }
+                    if AppState.detail.downloading: Rectangle {
+                        height: Theme.h-lg;
+                        border-radius: Theme.h-lg / 2;
+                        background: #FFFFFF12;
+                        border-width: 1px;
+                        border-color: #FFFFFF24;
+                        clip: true;
+                        Rectangle {
+                            x: 0;
+                            width: parent.width * AppState.detail.download-progress;
+                            background: Theme.accent-soft;
+                        }
+                        HorizontalLayout {
+                            padding-left: 20px;
+                            padding-right: 8px;
+                            Text {
+                                text: AppState.detail.download-label;
+                                font-size: 14px;
+                                font-weight: 500;
+                                color: Theme.accent-hover;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                overflow: elide;
+                            }
+                            IconBtn {
+                                h: Theme.h-sm;
+                                icon: Icons.close;
+                                label: "Cancel download";
+                                y: (parent.height - self.height) / 2;
+                                clicked => {
+                                    AppState.cancel-download(AppState.detail.id);
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        if AppState.detail.remote: Btn {
+                            horizontal-stretch: 1;
+                            kind: "glass";
+                            text-size: 13px;
+                            text: AppState.detail.on-disk ? "Downloaded" : "Not downloaded";
+                            icon: AppState.detail.on-disk ? Icons.circle-check : Icons.download;
+                            icon-size: 16px;
+                            icon-tint: AppState.detail.on-disk ? Theme.ok : Theme.ink;
+                            enabled: AppState.detail.on-disk;
+                            clicked => {
+                                AppState.remove-download(AppState.detail.id);
+                            }
+                        }
+                        Btn {
+                            horizontal-stretch: 1;
+                            kind: "glass";
+                            text-size: 13px;
+                            text: "Collection";
+                            icon: Icons.folder-plus;
+                            icon-size: 16px;
+                            clicked => {
+                                root.show-collections(self.absolute-position.x, self.absolute-position.y + self.height + 6px);
+                            }
+                        }
+                    }
+                    Btn {
+                        kind: "ghost";
+                        h: Theme.h-sm;
+                        text-size: 13px;
+                        text: AppState.detail.finished ? "Mark as not finished" : "Mark as finished";
+                        icon: Icons.check;
+                        icon-size: 15px;
+                        clicked => {
+                            AppState.mark-finished(AppState.detail.id, !AppState.detail.finished);
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 10px;
+                    alignment: start;
+                    if AppState.detail-eyebrow != "": Eyebrow {
+                        text: AppState.detail-eyebrow;
+                        color: Theme.accent;
+                    }
+                    Text {
+                        text: AppState.detail.title;
+                        font-size: 44px;
+                        font-weight: 600;
+                        letter-spacing: -1.3px;
+                        color: Theme.ink;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        spacing: 0px;
+                        alignment: start;
+                        Text {
+                            text: "by ";
+                            font-size: 15px;
+                            color: Theme.ink-3;
+                        }
+                        author-link := Text {
+                            text: AppState.detail.author;
+                            font-size: 15px;
+                            color: author-ta.has-hover ? #FFE0BF : Theme.accent-hover;
+                            author-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    AppState.show-author(AppState.detail.author);
+                                }
+                            }
+                        }
+                        if AppState.detail.narrator != "": Text {
+                            text: " · narrated by ";
+                            font-size: 15px;
+                            color: Theme.ink-3;
+                        }
+                        if AppState.detail.narrator != "": Text {
+                            text: AppState.detail.narrator;
+                            font-size: 15px;
+                            color: narr-ta.has-hover ? #FFE0BF : Theme.accent-hover;
+                            narr-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    AppState.show-narrator(AppState.detail.narrator);
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-top: 6px;
+                        spacing: 8px;
+                        alignment: start;
+                        for t in AppState.detail-tags: Chip {
+                            text: t;
+                        }
+                        if AppState.detail-file != "": Chip {
+                            text: AppState.detail-file;
+                            icon: AppState.detail.on-disk ? Icons.offline : Icons.download;
+                            background: AppState.detail.on-disk ? Theme.ok-soft : #FFFFFF14;
+                            ink: AppState.detail.on-disk ? Theme.ok-text : #E2E5EC;
+                        }
+                    }
+                    if AppState.detail-description != "": VerticalLayout {
+                        padding-top: 10px;
+                        spacing: 4px;
+                        Text {
+                            max-width: 680px;
+                            text: AppState.detail-description;
+                            font-size: 15px;
+                            color: Theme.ink-2;
+                            wrap: word-wrap;
+                            overflow: elide;
+                            max-height: root.read-more ? 2000px : 72px;
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            Text {
+                                text: root.read-more ? "Show less" : "Read more";
+                                font-size: 15px;
+                                font-weight: 500;
+                                color: Theme.accent-hover;
+                                TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        root.read-more = !root.read-more;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-top: 14px;
+                        spacing: 12px;
+                        Stat {
+                            horizontal-stretch: 1;
+                            label: "Length";
+                            value: AppState.detail-length;
+                        }
+                        Stat {
+                            horizontal-stretch: 1;
+                            label: "Chapters";
+                            value: AppState.detail-chapters;
+                        }
+                        Stat {
+                            horizontal-stretch: 1;
+                            label: "Left to listen";
+                            value: AppState.detail-left;
+                        }
+                        Stat {
+                            horizontal-stretch: 1;
+                            label: "Your speed";
+                            value: AppState.detail-speed;
+                            mono: true;
+                        }
+                    }
+                    if AppState.detail-segments.length > 0: VerticalLayout {
+                        padding-top: 10px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            Text {
+                                text: "Progress by chapter";
+                                font-size: 12px;
+                                color: Theme.ink-5;
+                                horizontal-stretch: 1;
+                            }
+                            Text {
+                                text: AppState.detail-percent;
+                                font-size: 12px;
+                                font-family: Theme.mono;
+                                color: Theme.ink-5;
+                            }
+                        }
+                        HorizontalLayout {
+                            height: 8px;
+                            spacing: AppState.detail-segments.length > 60 ? 1px : 3px;
+                            for g in AppState.detail-segments: Rectangle {
+                                border-radius: 3px;
+                                background: g.state == 0 ? Theme.accent : #FFFFFF24;
+                                drop-shadow-blur: g.state == 1 ? 10px : 0px;
+                                drop-shadow-color: g.state == 1 ? #FFB46BB3 : transparent;
+                                if g.state == 1: Rectangle {
+                                    x: 0;
+                                    width: parent.width * g.progress;
+                                    border-radius: 3px;
+                                    background: Theme.accent;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 24px;
+            if AppState.detail-series != "": Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 26px;
+                background: #1210147A;
+                border-width: 1px;
+                border-color: Theme.line;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 14px;
+                    HorizontalLayout {
+                        height: 36px;
+                        Text {
+                            text: AppState.detail-series;
+                            font-size: 18px;
+                            font-weight: 600;
+                            color: Theme.ink;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: AppState.detail-series-note;
+                            font-size: 12px;
+                            color: Theme.ink-5;
+                            vertical-alignment: center;
+                        }
+                    }
+                    MiniShelf {
+                        books: AppState.detail-series-books;
+                        show-status: true;
+                    }
+                }
+            }
+            if AppState.detail-narrator != "": Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 26px;
+                background: #1210147A;
+                border-width: 1px;
+                border-color: Theme.line;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 14px;
+                    HorizontalLayout {
+                        height: 36px;
+                        Text {
+                            text: "Also narrated by " + AppState.detail-narrator;
+                            font-size: 18px;
+                            font-weight: 600;
+                            color: Theme.ink;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+                        Btn {
+                            text: "See all";
+                            h: Theme.h-sm;
+                            clicked => {
+                                AppState.show-narrator(AppState.detail-narrator);
+                            }
+                        }
+                    }
+                    MiniShelf {
+                        books: AppState.detail-narrator-books;
+                    }
+                }
+            }
+        }
+    }
+}
