@@ -2,7 +2,7 @@
 
 import { Theme, Icons, OsKind } from "../theme.slint";
 import { AppState } from "../state.slint";
-import { Icon, Btn, IconBtn, Eyebrow, Field, Kbd } from "../components.slint";
+import { Icon, Btn, IconBtn, Eyebrow, Field, Kbd, Reveal } from "../components.slint";
 
 // ── Building blocks ───────────────────────────────────────────────
 
@@ -1114,14 +1114,38 @@ export component SettingsView inherits HorizontalLayout {
                 }
             }
 
-            if AppState.settings-section == 0: GeneralSection { }
-            if AppState.settings-section == 1: PlaybackSection { }
-            if AppState.settings-section == 2: LibrarySection { }
-            if AppState.settings-section == 3: AudibleSection { }
-            if AppState.settings-section == 4: DownloadsSection { }
-            if AppState.settings-section == 5: AppearanceSection { }
-            if AppState.settings-section == 6: ShortcutsSection { }
-            if AppState.settings-section == 7: AboutSection { }
+            if AppState.settings-section == 0: Reveal {
+                from-y: 10px;
+                GeneralSection { }
+            }
+            if AppState.settings-section == 1: Reveal {
+                from-y: 10px;
+                PlaybackSection { }
+            }
+            if AppState.settings-section == 2: Reveal {
+                from-y: 10px;
+                LibrarySection { }
+            }
+            if AppState.settings-section == 3: Reveal {
+                from-y: 10px;
+                AudibleSection { }
+            }
+            if AppState.settings-section == 4: Reveal {
+                from-y: 10px;
+                DownloadsSection { }
+            }
+            if AppState.settings-section == 5: Reveal {
+                from-y: 10px;
+                AppearanceSection { }
+            }
+            if AppState.settings-section == 6: Reveal {
+                from-y: 10px;
+                ShortcutsSection { }
+            }
+            if AppState.settings-section == 7: Reveal {
+                from-y: 10px;
+                AboutSection { }
+            }
         }
     }
 }

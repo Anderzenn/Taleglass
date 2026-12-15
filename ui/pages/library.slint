@@ -3,7 +3,7 @@
 import { Theme, Icons, OsKind, Metrics } from "../theme.slint";
 import { Page, BookItem, GroupItem } from "../types.slint";
 import { AppState } from "../state.slint";
-import { Icon, Btn, IconBtn, Eyebrow, Glass, Bar, Scrubber, Cover, Field } from "../components.slint";
+import { Icon, Btn, IconBtn, Eyebrow, Glass, Bar, Scrubber, Cover, Field, Reveal } from "../components.slint";
 
 component NavItem inherits Rectangle {
     in property <string> icon;
@@ -18,8 +18,19 @@ component NavItem inherits Rectangle {
     height: 40px;
     border-radius: 12px;
     background: current ? #FFFFFF1C : ta.has-hover ? #FFFFFF0F : transparent;
+    animate background { duration: 160ms; }
     accessible-role: button;
     accessible-label: text;
+    // A small accent mark on the current item.
+    Rectangle {
+        x: 0px;
+        y: (parent.height - self.height) / 2;
+        width: 3px;
+        height: root.current ? 18px : 0px;
+        border-radius: 2px;
+        background: Theme.accent;
+        animate height { duration: 220ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    }
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;
@@ -27,10 +38,11 @@ component NavItem inherits Rectangle {
         if has-swatch: Rectangle {
             width: 18px;
             Rectangle {
-                width: 10px;
-                height: 10px;
+                width: root.current || ta.has-hover ? 12px : 10px;
+                height: self.width;
                 border-radius: 3px;
                 background: root.swatch;
+                animate width { duration: 160ms; }
             }
         }
         if !has-swatch: Icon {
@@ -246,14 +258,17 @@ component BookTile inherits Rectangle {
     width: size;
     height: size + 52px;
     Rectangle {
-        y: 0;
+        y: ta.has-hover ? -6px : 0px;
         width: root.size;
         height: root.size;
         border-radius: 16px;
-        drop-shadow-blur: 30px;
-        drop-shadow-offset-y: 14px;
+        drop-shadow-blur: ta.has-hover ? 40px : 30px;
+        drop-shadow-offset-y: ta.has-hover ? 20px : 14px;
         drop-shadow-color: #000000AA;
         background: root.book.tint;
+        transform-scale: ta.pressed ? 0.97 : 1;
+        animate y, drop-shadow-blur, drop-shadow-offset-y { duration: 220ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+        animate transform-scale { duration: 140ms; }
         Cover {
             width: parent.width;
             height: parent.height;
@@ -274,6 +289,7 @@ component BookTile inherits Rectangle {
                 width: parent.width * root.book.progress;
                 border-radius: 2px;
                 background: Theme.accent;
+                animate width { duration: 400ms; easing: ease-out; }
             }
         }
         // in the Audible library but not on this computer yet
@@ -295,6 +311,7 @@ component BookTile inherits Rectangle {
             border-radius: 16px;
             border-width: 1px;
             border-color: ta.has-hover ? #FFFFFF40 : #FFFFFF14;
+            animate border-color { duration: 200ms; }
         }
     }
     VerticalLayout {
@@ -788,6 +805,9 @@ component SortPicker inherits Rectangle {
         y: root.height + 6px;
         width: 200px;
         close-policy: close-on-click-outside;
+        Reveal {
+        from-y: -6px;
+        duration: 160ms;
         Rectangle {
             border-radius: 16px;
             background: #1A1C24F5;
@@ -831,6 +851,7 @@ component SortPicker inherits Rectangle {
                 }
             }
         }
+    }
     }
 }
 
@@ -1022,9 +1043,7 @@ export component MiniPlayer inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 spacing: 2px;
-                max-width: 640px;
-                min-width: 240px;
-                horizontal-stretch: 1;
+                width: min(600px, max(240px, root.width - 2 * info.width - 100px));
                 HorizontalLayout {
                     alignment: center;
                     spacing: 8px;

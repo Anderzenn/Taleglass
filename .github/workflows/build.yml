@@ -75,17 +75,20 @@ jobs:
           | --- | --- |
           | Windows 10 and 11 | \`Taleglass-$version-windows-x64-setup.exe\` |
           | macOS 11 or newer (Apple Silicon and Intel) | \`Taleglass-$version-macos.dmg\` |
-          | Linux | \`Taleglass-$version-x86_64.AppImage\` |
-          | Linux, installed into your home folder | \`taleglass-$version-linux-x86_64.tar.gz\` |
+          | Linux (PC) | \`Taleglass-$version-x86_64.AppImage\` |
+          | Linux (PC), installed into your home folder | \`taleglass-$version-linux-x86_64.tar.gz\` |
+          | Linux on 64-bit ARM (Raspberry Pi 4/5, ARM laptops) | \`Taleglass-$version-aarch64.AppImage\` or \`taleglass-$version-linux-aarch64.tar.gz\` |
 
           Everything Taleglass needs, FFmpeg included, comes in the download.
 
           - **Windows:** run the installer. If SmartScreen says it protected your PC, choose *More info* and then *Run anyway*.
           - **macOS:** open the disk image and drag Taleglass to Applications. The first time, macOS says it can't check the app for malicious software: open *System Settings → Privacy & Security* and choose *Open Anyway* (on macOS 14 and older, right-click the app and choose *Open*).
-          - **Linux (AppImage):** make it executable (\`chmod +x Taleglass-$version-x86_64.AppImage\`) and run it.
+          - **Linux (AppImage):** make it executable (\`chmod +x Taleglass-$version-*.AppImage\`) and run it.
           - **Linux (tarball):** unpack it and run \`./install.sh\`. Taleglass then shows up in your app menu.
 
-          The Linux downloads are built for x86_64 with glibc 2.35 or newer: Ubuntu 22.04+, Debian 12+, Fedora 36+, Arch, and others from the last few years. On Linux, the Audible sign-in window uses the system's WebKitGTK; without it, Taleglass signs you in through your web browser instead.
+          The Linux downloads need glibc 2.35 or newer: Ubuntu 22.04+, Debian 12+, Fedora 36+, Arch, and others from the last few years. On Linux, the Audible sign-in window uses the system's WebKitGTK; without it, Taleglass uses Chrome, Chromium, Brave, Edge or Vivaldi if one is installed, and otherwise your web browser.
+
+          Taleglass keeps itself up to date: new versions are downloaded in the background, checked against their published checksums, and used from the next start. You can turn this off in *Settings → About*.
 
           FFmpeg is included under its own licence (GPL). Its source is available from https://ffmpeg.org.
           NOTES
@@ -99,7 +102,19 @@ jobs:
   linux:
     needs: plan
     # Built on an older Ubuntu so the binary runs on older distributions too (glibc 2.35+).
-    runs-on: ubuntu-22.04
+    # Once for PCs (x86_64) and once for 64-bit ARM (aarch64: Raspberry Pi 4/5, ARM laptops).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+            ffmpeg: amd64
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+            ffmpeg: arm64
+    name: linux (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: write
     steps:
@@ -118,6 +133,7 @@ jobs:
           rustup default stable
 
       - name: Check formatting
+        if: matrix.arch == 'x86_64'
         run: cargo fmt --check
 
       - name: Test
@@ -130,7 +146,7 @@ jobs:
       - name: Get FFmpeg
         if: needs.plan.outputs.package == 'true'
         run: |
-          curl -fsSL -o ffmpeg.tar.xz https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz
+          curl -fsSL -o ffmpeg.tar.xz https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-${{ matrix.ffmpeg }}-static.tar.xz
           mkdir ffmpeg-static
           tar -xf ffmpeg.tar.xz -C ffmpeg-static --strip-components=1
           ffmpeg-static/ffmpeg -hide_banner -version | head -1
@@ -138,7 +154,7 @@ jobs:
       - name: Package tarball
         if: needs.plan.outputs.package == 'true'
         run: |
-          name="taleglass-${{ needs.plan.outputs.version }}-linux-x86_64"
+          name="taleglass-${{ needs.plan.outputs.version }}-linux-${{ matrix.arch }}"
           mkdir "$name"
           cp target/release/taleglass target/release/taleglass-login ffmpeg-static/ffmpeg ffmpeg-static/ffprobe "$name/"
           cp packaging/taleglass.desktop packaging/install.sh assets/taleglass.png README.md "$name/"
@@ -151,7 +167,7 @@ jobs:
         if: needs.plan.outputs.package == 'true'
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
-          ARCH: x86_64
+          ARCH: ${{ matrix.arch }}
         run: |
           version="${{ needs.plan.outputs.version }}"
           app=Taleglass.AppDir
@@ -168,10 +184,10 @@ jobs:
           exec "$here/usr/bin/taleglass" "$@"
           APPRUN
           chmod +x "$app/AppRun"
-          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.arch }}.AppImage
           chmod +x appimagetool
-          ./appimagetool --no-appstream "$app" "Taleglass-$version-x86_64.AppImage"
-          sha256sum "Taleglass-$version-x86_64.AppImage" > "Taleglass-$version-x86_64.AppImage.sha256"
+          ./appimagetool --no-appstream "$app" "Taleglass-$version-$ARCH.AppImage"
+          sha256sum "Taleglass-$version-$ARCH.AppImage" > "Taleglass-$version-$ARCH.AppImage.sha256"
           ls -la *.AppImage *.tar.gz
 
       - name: Smoke test the AppImage

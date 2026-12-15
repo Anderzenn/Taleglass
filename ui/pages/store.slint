@@ -25,12 +25,15 @@ component StoreTile inherits Rectangle {
     width: size;
     height: size + 74px;
     Rectangle {
-        y: 0;
+        y: ta.has-hover ? -6px : 0px;
         width: root.size;
         height: root.size;
         border-radius: 16px;
-        drop-shadow-blur: 30px;
-        drop-shadow-offset-y: 14px;
+        drop-shadow-blur: ta.has-hover ? 40px : 30px;
+        drop-shadow-offset-y: ta.has-hover ? 20px : 14px;
+        transform-scale: ta.pressed ? 0.97 : 1;
+        animate y, drop-shadow-blur, drop-shadow-offset-y { duration: 220ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+        animate transform-scale { duration: 140ms; }
         drop-shadow-color: #000000AA;
         background: root.item.book.has-cover ? transparent : root.item.book.tint;
         Cover {

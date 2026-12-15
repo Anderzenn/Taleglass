@@ -12,23 +12,32 @@ chapters and cover art, so it also plays in any other player and stays yours aft
 ## What it does
 
 - Picks up where you left off in every book, and shows how much is left at your speed.
-- Chapters, a waveform of the current chapter, and skip back 15 s / forward 30 s.
+- Keeps your place in step with Audible, so you can switch between Taleglass and your phone.
+- Chapters, a waveform of the current chapter, and skip buttons (15 s back and 30 s forward to
+  start with; you can change both).
 - Speed from 0.8× to 2× without the chipmunk effect.
 - Sleep timer: 15 or 30 minutes (fading out over the last few seconds), or the end of the chapter.
 - Bookmarks with notes.
-- Browse by series, author, narrator or your own collections.
+- Sorts your library for you: books you're in the middle of, ones you haven't started, finished
+  ones, and a shelf for each genre. You can also make your own collections and sort any list by
+  title, author, length or what you played last.
+- Moves on to the next book in a series when one ends.
+- Podcasts and titles Audible sells in several parts show up as their separate episodes or parts.
 - Browse and search the Audible store, listen to samples, keep a wishlist and buy books with a
   credit or with your card. New purchases show up in your library on their own.
 - A small always-on-top player for when you're doing other things.
-- A tray icon to pause or skip chapters without opening the window. Closing the window keeps
-  the book playing in the tray (you can turn that off in Settings).
+- A tray icon on Linux, Windows and macOS to pause or skip chapters without opening the window.
+  Closing the window keeps the book playing in the tray (you can turn that off in Settings).
+- Updates itself. New versions are downloaded in the background and used from the next start.
 - Media keys and the desktop's media controls (MPRIS) work.
 - Choose the output device (speakers, headphones, Bluetooth).
 - Every book tints the window with a colour taken from its cover.
 
-| Now playing | Book | Mini player |
-| --- | --- | --- |
-| ![Now playing](docs/player.png) | ![Book page](docs/book.png) | ![Mini player](docs/compact.png) |
+| Now playing | Book |
+| --- | --- |
+| ![Now playing](docs/player.png) | ![Book page](docs/book.png) |
+| **Settings** | **Mini player** |
+| ![Settings](docs/settings.png) | ![Mini player](docs/compact.png) |
 
 ## Installing
 
@@ -43,6 +52,7 @@ Everything Taleglass needs, FFmpeg included, comes in the download. There's noth
 | macOS 11 or newer | `Taleglass-…-macos.dmg` | Open it and drag Taleglass into Applications. Works on Apple Silicon and Intel Macs. |
 | Linux | `Taleglass-…-x86_64.AppImage` | Make it executable (`chmod +x`, or tick "Allow executing" in its file properties) and run it. |
 | Linux | `taleglass-…-linux-x86_64.tar.gz` | Unpack it and run `./install.sh`. Taleglass then shows up in your app menu. |
+| Linux on ARM | `…-aarch64.AppImage` or `…-linux-aarch64.tar.gz` | The same, for 64-bit ARM computers such as a Raspberry Pi 4 or 5. |
 
 **First start on Windows.** The installer isn't signed with a paid Microsoft certificate, so
 SmartScreen may say it "protected your PC". Choose **More info**, then **Run anyway**.
@@ -56,9 +66,12 @@ and choose **Open**. You only need to do this once.
 Debian 12, Fedora 36 or newer, Arch and so on). To remove a tarball install again, run
 `./install.sh --uninstall`. Your library and settings are left alone.
 
-The Audible sign-in window uses WebKitGTK on Linux, which most desktops already have. Without it,
-Taleglass signs you in through your web browser instead (see [Signing in](#signing-in)). On
-Windows and macOS the sign-in window uses the web view that comes with the system.
+**Updates.** All of these downloads update themselves. Taleglass looks for a new version shortly
+after it starts and every few hours after that, downloads it in the background, checks it against
+the checksum published with the release, and uses it from the next start. A **Restart to update**
+button appears at the top when it's ready. On Windows and macOS the update is put in place when
+Taleglass quits. You can turn either part off in **Settings → About**. A copy you built yourself
+only tells you when a new version is out.
 
 ### Building it yourself
 
@@ -100,14 +113,15 @@ cargo build --release --workspace
 ```
 
 This builds two programs in `target/release`: `taleglass` itself, and `taleglass-login`, the small
-sign-in window. Keep them in the same folder (or both on your `PATH`, for example in
+Audible sign-in window. Keep them in the same folder (or both on your `PATH`, for example in
 `~/.local/bin`). Start Taleglass with `target/release/taleglass`.
 
 On Windows and macOS, `cargo build --release --workspace` is all you need. For macOS, FFmpeg from
 Homebrew (`brew install ffmpeg`) is found automatically.
 
 The GTK and WebKitGTK packages are only needed for `taleglass-login`. If you don't want it, build
-just the player with `cargo build --release`. Signing in then goes through your browser.
+just the player with `cargo build --release`. Signing in then uses another browser (see
+[Signing in](#signing-in)).
 
 ## Adding your own books
 
@@ -123,8 +137,8 @@ Title, author, narrator, series and description are read from the files' tags. F
 the picture embedded in the file, or an image called `cover.jpg`, `folder.jpg` (or `.png`) next to
 the book.
 
-New files are picked up each time Taleglass starts. Press **Scan again** in Settings to look
-straight away.
+New files are picked up each time Taleglass starts (you can turn that off in **Settings →
+Library**). Press **Scan again** there to look straight away.
 
 ## Using it with Audible
 
@@ -138,18 +152,26 @@ code Amazon hands back at the end.
 1. In **Settings → Audible**, pick the store you buy from (audible.com, audible.co.uk, audible.de
    and so on), then press **Sign in with Audible**.
 2. A window with Amazon's sign-in page opens. Sign in as usual, including any two-step check.
-3. That's it. The window closes by itself and Taleglass connects.
+3. That's it. The window closes by itself and Taleglass connects. Nothing needs copying.
 
 Taleglass then registers itself as a device on your account (you'll see it under *Devices* on
 Amazon, named like "Your Audible for iPhone"), and reads your library. This can take a little while
 for big libraries.
 
-**Signing in with your browser instead.** If the sign-in window can't open (WebKitGTK isn't
-installed), or you'd rather use your browser, press **Use my browser instead**. Sign in there.
-Amazon then shows a "page not found" error, which is expected. Copy the whole address from the
-address bar (it starts with `https://www.amazon…/ap/maplanding`), paste it into Taleglass and
-press **Connect**. The address holds a one-time code that expires after a few minutes, so if
-connecting fails, press **Cancel** and start again.
+The sign-in window uses the web view that's part of the system: WebView2 on Windows, WebKit on
+macOS and WebKitGTK on Linux. If it can't start (on Linux, usually because WebKitGTK isn't
+installed), Taleglass opens the same page in Chrome, Chromium, Edge, Brave or Vivaldi instead, if
+one of them is installed. It runs as a separate small window with its own empty profile, which is
+deleted afterwards, and Taleglass notices on its own when you've signed in. This is how
+[OpenAudible](https://openaudible.org) does it too: it shows Amazon's page in a browser that's
+built into the app and reads the result from there.
+
+**Signing in by copying the address.** Only when neither of those works, or you press **Use my
+browser instead**, does the page open in your normal browser. Sign in there. Amazon then shows a
+"page not found" error, which is expected. Copy the whole address from the address bar (it starts
+with `https://www.amazon…/ap/maplanding`), paste it into Taleglass and press **Connect**. The
+address holds a one-time code that expires after a few minutes, so if connecting fails, press
+**Cancel** and start again.
 
 ### The store
 
@@ -159,8 +181,29 @@ account. Click a title to see its details, play the sample, add it to your wishl
 
 Buying always asks first. **Buy with 1 credit** uses a credit, and **Buy for …** charges the
 payment method saved on your Audible account. The book goes straight into your library and is
-ready to download a few seconds later. Titles included with Audible Plus can't be added from
-Taleglass yet; **Open on Audible** takes you to the title's page on the Audible website for that.
+ready to download a few seconds later. Titles included with your Audible Plus membership have an
+**Add to library with Plus** button instead.
+
+### Keeping your place in step with Audible
+
+While you listen, Taleglass tells Audible where you are, about once a minute and whenever you
+pause or switch books. When you open a book, it asks Audible for the latest position, so if you
+listened further on your phone, Taleglass jumps there and says so. Turn it off with **Sync
+listening progress** in **Settings → Audible**.
+
+### Podcasts and titles in several parts
+
+Podcasts you follow on Audible show up with one entry per episode, grouped as a series under the
+podcast's name. Titles Audible sells in several parts (some long books are split like that) show
+up as their parts, in order.
+
+### Old .aax files
+
+Books downloaded from Audible's website years ago come as `.aax` files, which need your account's
+"activation bytes" (an 8-character code) to play. If you have yours (tools like
+[audible-cli](https://github.com/mkb79/audible-cli) can read it for you), enter it in
+**Settings → Library** and Taleglass plays those files like any other. Books downloaded through
+Taleglass don't need it.
 
 ### Downloading
 
@@ -171,11 +214,12 @@ Books you haven't downloaded show a **Download** button. Pressing it:
 3. uses FFmpeg to copy the audio into an M4B, together with the chapter titles, cover and details.
 
 The audio isn't re-encoded, so the M4B sounds exactly like the original and is about the same
-size. Files are saved as `~/Audiobooks/Author/Title.m4b` by default. You can pick another folder in
-Settings.
+size. Files are saved as `~/Audiobooks/Author/Title.m4b` by default. In **Settings → Downloads**
+you can pick another folder, put series in their own folder (`Author/Series/01 Title.m4b`), keep
+everything in one folder, and have new purchases download on their own.
 
-If you'd like to keep the original encrypted download as well, turn on **Keep the original .aaxc
-files**. The `.aaxc` and a `.voucher` file with its key are then kept next to the M4B.
+If you'd like to keep the original encrypted download as well, turn on **Keep the original
+files** in **Settings → Downloads**. The `.aaxc` and a `.voucher` file with its key are then kept next to the M4B.
 
 This is the same approach [OpenAudible](https://openaudible.org) and
 [audible-cli](https://github.com/mkb79/audible-cli) use. It only works for books in your own
@@ -188,12 +232,27 @@ Please don't share the files.
 credentials. Books you downloaded stay in your library and keep working. Books you hadn't
 downloaded disappear from the list until you sign in again.
 
+## Settings
+
+Open **Settings** with the cog at the top right. It's split into sections:
+
+| Section | What's in it |
+| --- | --- |
+| General | The screen Taleglass opens on, keeping it in the tray, starting in the tray. |
+| Playback | Skip lengths, the speed new books start at, rewinding a few seconds when you resume, moving on to the next book in a series, the sleep timer fade, the output device. |
+| Library | Your book folders, scanning on start, automatic collections, the sort order, hiding finished books on Home, activation bytes for `.aax` files. |
+| Audible | Signing in and out, syncing the library on start, keeping your position in step with Audible. |
+| Downloads | Where downloads go and how files are named, downloading new purchases automatically, keeping the original `.aaxc` files. |
+| Appearance | Tinting the window with the cover colour, and whether the player bar counts down to the end of the chapter or the book. |
+| Keyboard | The shortcuts below. |
+| About | The version, updates, and the folder where Taleglass keeps its data. |
+
 ## Keyboard shortcuts
 
 | Keys | Does |
 | --- | --- |
 | `Space` | Play / pause |
-| `←` / `→` | Back 15 s / forward 30 s |
+| `←` / `→` | Skip back / forward |
 | `Ctrl` + `←` / `→` | Previous / next chapter |
 | `B` | Add a bookmark |
 | `[` / `]` | Slower / faster |
@@ -208,7 +267,7 @@ downloaded disappear from the list until you sign in again.
 | Audible sign-in | `~/.config/taleglass/audible.json` (only readable by you) |
 | Library, progress, bookmarks | `~/.local/share/taleglass/library.sqlite` |
 | Cover images | `~/.local/share/taleglass/covers/` |
-| Unfinished downloads and store covers | `~/.cache/taleglass/` |
+| Unfinished downloads, store covers and updates | `~/.cache/taleglass/` |
 
 Those are the Linux folders. On Windows the same files are in `%APPDATA%\taleglass` and
 `%LOCALAPPDATA%\taleglass`, and on macOS in `~/Library/Application Support/taleglass` and
@@ -231,6 +290,10 @@ desktop's normal one instead, start it with:
 TALEGLASS_SYSTEM_TITLEBAR=1 taleglass
 ```
 
+**The sign-in window doesn't open.** Taleglass shows the reason under the sign-in button. On
+Linux, installing WebKitGTK (`libwebkit2gtk-4.1-0` on Debian and Ubuntu, `webkit2gtk4.1` on
+Fedora, `webkit2gtk-4.1` on Arch) brings the built-in window back.
+
 **Buying failed.** Taleglass shows Audible's reason under the buttons. Common ones: no credits
 left, no payment method saved on the account, or a title that can't be bought in your country.
 Check the order on the Audible website before trying again, so you don't buy it twice.
@@ -243,24 +306,21 @@ RUST_LOG=taleglass=debug taleglass
 
 ## Things it doesn't do (yet)
 
-- Podcasts, and titles Audible sells as several separate parts, are skipped when syncing.
-- Old `.aax` files from Audible's website need an "activation bytes" code, which isn't supported.
-  Downloading through Taleglass gives you `.aaxc` files instead, which don't need it.
-- Progress isn't synced back to Audible, so your phone won't know where you got to.
-- The store can't add Audible Plus titles to your library or use gift cards and promotions.
-  Use the Audible website for those.
-- The tray icon is Linux-only for now. On Windows and macOS, closing the window quits.
-- On Linux, the tray icon needs a desktop with tray support. KDE, Cinnamon, XFCE, MATE and Budgie have it.
-  On GNOME, install the "AppIndicator and KStatusNotifierItem Support" extension. Without it,
-  closing the window simply quits.
-- Linux downloads are for 64-bit PCs (x86_64) only. Other Linux machines, like a Raspberry Pi,
-  need to build it themselves.
+- The store can't use gift cards or promotions. Use the Audible website for those.
+- Buying, adding Plus titles and syncing your position talk to the same Audible services the phone
+  app uses, but Audible doesn't document them. If Audible changes them, those parts may stop
+  working until Taleglass catches up. Your downloaded books keep working regardless.
+- On Linux, the tray icon needs a desktop with tray support. KDE, Cinnamon, XFCE, MATE and Budgie
+  have it. On GNOME, install the "AppIndicator and KStatusNotifierItem Support" extension. Without
+  it, closing the window simply quits.
+- The Windows download is for 64-bit Intel and AMD PCs. Windows on ARM runs it through Windows'
+  own emulation.
 
 ## Making a release
 
 Pushing to `main` builds and tests Taleglass on GitHub. To publish a new version, change
 `version` in `Cargo.toml` and push. The build then makes the Windows installer, the macOS disk
-image, the AppImage and the Linux tarball, attaches them to a new release and tags it (for
+image, the AppImages and the Linux tarballs (x86_64 and aarch64), attaches them to a new release and tags it (for
 example `v0.3.0`). Each download carries a copy of FFmpeg, fetched during the build from
 [johnvansickle.com](https://johnvansickle.com/ffmpeg/) (Linux), [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)
 (Windows) and [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de) (macOS).

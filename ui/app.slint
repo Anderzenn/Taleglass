@@ -3,7 +3,7 @@
 import { Theme, Icons, OsKind, Metrics } from "theme.slint";
 import { Page, BookItem, ChapterItem, BookmarkItem, GroupItem, NavCollection, Choice, Marketplace, StoreItem, SmartCollection } from "types.slint";
 import { AppState } from "state.slint";
-import { Icon, Btn, IconBtn, Eyebrow, Orb, Scrubber, Cover, SearchField, AppMark, TrafficLights, CaptionButtons } from "components.slint";
+import { Icon, Btn, IconBtn, Eyebrow, Orb, Scrubber, Cover, SearchField, AppMark, TrafficLights, CaptionButtons, Reveal } from "components.slint";
 import { Sidebar, HomeView, ShelfView, GroupsView, MiniPlayer } from "pages/library.slint";
 import { PlayerView } from "pages/player.slint";
 import { BookView } from "pages/book.slint";
@@ -479,60 +479,74 @@ export component MainWindow inherits Window {
                     padding-right: 16px;
                     spacing: 16px;
                     Sidebar { }
-                    if AppState.page == Page.home: HomeView {
+                    if AppState.page == Page.home: Reveal {
                         horizontal-stretch: 1;
+                        HomeView { }
                     }
-                    if AppState.page == Page.library || AppState.page == Page.downloaded || AppState.page == Page.collection || AppState.page == Page.search: ShelfView {
+                    if AppState.page == Page.library || AppState.page == Page.downloaded || AppState.page == Page.collection || AppState.page == Page.search: Reveal {
                         horizontal-stretch: 1;
+                        ShelfView { }
                     }
-                    if AppState.page == Page.series || AppState.page == Page.authors || AppState.page == Page.narrators: GroupsView {
+                    if AppState.page == Page.series || AppState.page == Page.authors || AppState.page == Page.narrators: Reveal {
                         horizontal-stretch: 1;
+                        GroupsView { }
                     }
-                    if AppState.page == Page.store: StoreView {
+                    if AppState.page == Page.store: Reveal {
                         horizontal-stretch: 1;
+                        StoreView { }
                     }
                 }
-                if root.library-page && AppState.has-current: Rectangle {
-                    height: 76px + 32px;
-                    MiniPlayer {
-                        x: 16px;
-                        y: 16px;
-                        width: parent.width - 32px;
-                        show-outputs(px, py) => {
-                            root.popup-x = px - 220px;
-                            root.popup-y = py - 12px - min(6, AppState.outputs.length) * 44px - 16px;
-                            outputs-popup.show();
+                if root.library-page && AppState.has-current: Reveal {
+                    from-y: 40px;
+                    height: 84px + 32px;
+                    Rectangle {
+                        MiniPlayer {
+                            x: 16px;
+                            y: 16px;
+                            width: parent.width - 32px;
+                            show-outputs(px, py) => {
+                                root.popup-x = px - 220px;
+                                root.popup-y = py - 12px - min(6, AppState.outputs.length) * 44px - 16px;
+                                outputs-popup.show();
+                            }
                         }
                     }
                 }
                 if root.library-page && !AppState.has-current: Rectangle {
                     height: 16px;
                 }
-                if AppState.page == Page.player: PlayerView {
+                if AppState.page == Page.player: Reveal {
                     vertical-stretch: 1;
+                    PlayerView { }
                 }
-                if AppState.page == Page.book: BookView {
+                if AppState.page == Page.book: Reveal {
                     vertical-stretch: 1;
-                    show-collections(px, py) => {
-                        root.popup-x = px;
-                        root.popup-y = py;
-                        collections-popup.show();
+                    BookView {
+                        show-collections(px, py) => {
+                            root.popup-x = px;
+                            root.popup-y = py;
+                            collections-popup.show();
+                        }
                     }
                 }
-                if AppState.page == Page.product: ProductView {
+                if AppState.page == Page.product: Reveal {
                     vertical-stretch: 1;
+                    ProductView { }
                 }
-                if AppState.page == Page.settings: SettingsView {
+                if AppState.page == Page.settings: Reveal {
                     vertical-stretch: 1;
+                    SettingsView { }
                 }
             }
 
             // Toast
-            if AppState.toast != "": Rectangle {
-                y: parent.height - (root.library-page && AppState.has-current ? 132px : 40px) - self.height;
+            if AppState.toast != "": Reveal {
+                from-y: 16px;
+                y: parent.height - (root.library-page && AppState.has-current ? 140px : 40px) - self.height;
                 x: (parent.width - self.width) / 2;
                 height: 44px;
                 width: min(parent.width - 64px, toast-text.preferred-width + 40px);
+                Rectangle {
                 border-radius: 22px;
                 background: #1C1E28F0;
                 border-width: 1px;
@@ -546,6 +560,7 @@ export component MainWindow inherits Window {
                     overflow: elide;
                     width: parent.width - 40px;
                     horizontal-alignment: center;
+                }
                 }
             }
 
