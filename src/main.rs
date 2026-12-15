@@ -7,6 +7,7 @@ mod config;
 mod library;
 mod media_keys;
 mod player;
+mod tray;
 mod util;
 
 use anyhow::Result;
@@ -44,13 +45,12 @@ fn main() -> Result<()> {
     }
 
     main.window().on_close_requested(|| {
-        app::with_app(|a| a.shutdown());
-        let _ = slint::quit_event_loop();
+        // Either hides to the tray or quits.
+        app::with_app(|a| a.close_main());
         slint::CloseRequestResponse::HideWindow
     });
     compact.window().on_close_requested(|| {
-        app::with_app(|a| a.shutdown());
-        let _ = slint::quit_event_loop();
+        app::with_app(|a| a.close_compact_window());
         slint::CloseRequestResponse::HideWindow
     });
 

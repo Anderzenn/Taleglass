@@ -60,6 +60,8 @@ pub struct Settings {
     pub volume: f32,
     pub last_book: Option<i64>,
     pub compact_pinned: bool,
+    /// With a tray icon, closing the window keeps playing in the background.
+    pub close_to_tray: bool,
 }
 
 impl Default for Settings {
@@ -75,6 +77,7 @@ impl Default for Settings {
             volume: 1.0,
             last_book: None,
             compact_pinned: true,
+            close_to_tray: true,
         }
     }
 }

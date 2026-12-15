@@ -19,6 +19,7 @@ use crate::library::db::{Book, Bookmark, Chapter, Collection, Db};
 use crate::library::scan;
 use crate::media_keys::{MediaCommand, MediaKeys};
 use crate::player::{wave, Player, Source};
+use crate::tray::{Tray, TrayCommand, TrayState};
 use crate::util::{self, clock, length, parse_hex, speed_label};
 use crate::{
     AppState, BookItem, BookmarkItem, ChapterItem, Choice, CompactWindow, GroupItem, MainWindow, Marketplace,
@@ -112,6 +113,9 @@ pub struct App {
     toast_until: Option<Instant>,
     clipboard: Option<arboard::Clipboard>,
     ffmpeg_ok: bool,
+    tray: Option<Tray>,
+    main_visible: bool,
+    compact_visible: bool,
 }
 
 impl App {
@@ -148,6 +152,9 @@ impl App {
             last_media_update: Instant::now(),
             toast_until: None,
             clipboard: None,
+            tray: None,
+            main_visible: true,
+            compact_visible: false,
             ffmpeg_ok,
         };
         APP.with(|cell| *cell.borrow_mut() = Some(app));
@@ -164,6 +171,8 @@ impl App {
         wire(&self.compact.global::<AppState>(), true);
 
         self.media = MediaKeys::new(None, |cmd| post(move |a| a.media_command(cmd)));
+        self.tray = Tray::start(|cmd| post(move |a| a.tray_command(cmd)));
+        self.state().set_tray_available(self.tray.is_some());
 
         let st = self.state();
         st.set_marketplaces(model(
@@ -190,6 +199,7 @@ impl App {
         if self.audible.is_some() {
             self.start_sync(false);
         }
+        self.update_tray();
         if !self.ffmpeg_ok {
             self.toast("FFmpeg isn't installed, so books can't be played yet. See Settings.");
         }
@@ -710,6 +720,7 @@ impl App {
         st.set_folders(model(folders));
         st.set_download_dir(self.settings.download_dir.display().to_string().into());
         st.set_keep_original(self.settings.keep_original);
+        st.set_close_to_tray(self.settings.close_to_tray);
     }
 
     // ── Now playing ──────────────────────────────────────────────────
@@ -971,6 +982,7 @@ impl App {
     }
 
     pub fn tick(&mut self) {
+        self.update_tray();
         if let Some(t) = self.toast_until {
             if Instant::now() >= t {
                 self.toast_until = None;
@@ -1677,9 +1689,7 @@ impl App {
                 self.seek_to(p + ms);
             }
             MediaCommand::SetPosition(ms) => self.seek_to(ms),
-            MediaCommand::Raise => {
-                let _ = self.main.show();
-            }
+            MediaCommand::Raise => self.show_main(),
             MediaCommand::Quit => self.quit(),
         }
     }
@@ -1752,14 +1762,23 @@ impl App {
         self.refresh_now_playing();
         let _ = self.compact.show();
         let _ = self.main.hide();
+        self.compact_visible = true;
+        self.main_visible = false;
     }
 
     fn close_compact(&mut self, to_player: bool) {
         let _ = self.main.show();
         let _ = self.compact.hide();
+        self.compact_visible = false;
+        self.main_visible = true;
         if to_player && self.now.is_some() {
             self.set_page(Page::Player);
         }
+    }
+
+    /// The mini player closed by the window manager: go back to the main window.
+    pub fn close_compact_window(&mut self) {
+        self.close_compact(false);
     }
 
     fn set_pinned(&mut self, pinned: bool) {
@@ -1770,7 +1789,84 @@ impl App {
         }
     }
 
+    /// The main window's close button. With a tray icon, playback carries on in the background.
+    pub fn close_main(&mut self) {
+        if self.tray.is_some() && self.settings.close_to_tray {
+            self.save_progress();
+            let _ = self.main.hide();
+            self.main_visible = false;
+            self.update_tray();
+        } else {
+            self.quit();
+        }
+    }
+
+    fn show_main(&mut self) {
+        if self.compact_visible {
+            let _ = self.compact.hide();
+            self.compact_visible = false;
+        }
+        let _ = self.main.show();
+        self.main_visible = true;
+        self.main.window().with_winit_window(|w: &winit::window::Window| {
+            w.set_minimized(false);
+            w.focus_window();
+        });
+        self.update_tray();
+    }
+
+    fn tray_command(&mut self, cmd: TrayCommand) {
+        match cmd {
+            TrayCommand::ToggleWindow => {
+                if self.main_visible || self.compact_visible {
+                    self.save_progress();
+                    let _ = self.main.hide();
+                    let _ = self.compact.hide();
+                    self.main_visible = false;
+                    self.compact_visible = false;
+                } else {
+                    self.show_main();
+                }
+            }
+            TrayCommand::ShowWindow => self.show_main(),
+            TrayCommand::TogglePlay => self.toggle_play(),
+            TrayCommand::PrevChapter => self.prev_chapter(),
+            TrayCommand::NextChapter => self.next_chapter(),
+            TrayCommand::MiniPlayer => self.open_compact(),
+            TrayCommand::Quit => self.quit(),
+        }
+        self.update_tray();
+    }
+
+    fn update_tray(&mut self) {
+        if self.tray.is_none() {
+            return;
+        }
+        let (has_book, title, chapter) = match &self.now {
+            Some(now) => {
+                let title = self.book(now.book_id).map(|b| b.title.clone()).unwrap_or_default();
+                let chapter =
+                    if now.chapters.len() > 1 { chapter_labels(&now.chapters, now.chapter).1 } else { String::new() };
+                (true, title, chapter)
+            }
+            None => (false, String::new(), String::new()),
+        };
+        let state = TrayState {
+            has_book,
+            playing: self.player.is_playing(),
+            title,
+            chapter,
+            window_visible: self.main_visible || self.compact_visible,
+        };
+        if let Some(t) = &mut self.tray {
+            t.set(state);
+        }
+    }
+
     pub fn shutdown(&mut self) {
+        if let Some(t) = &self.tray {
+            t.stop();
+        }
         self.save_progress();
         self.player.pause();
         if let Some(m) = &mut self.media {
@@ -1866,7 +1962,7 @@ fn wire(st: &AppState, compact: bool) {
         with_app(|a| a.window_op(compact, WindowOp::Maximize));
     });
     st.on_close_window(move || {
-        with_app(|a| if compact { a.close_compact(false) } else { a.quit() });
+        with_app(|a| if compact { a.close_compact(false) } else { a.close_main() });
     });
     st.on_open_compact(|| {
         with_app(|a| a.open_compact());
@@ -2022,6 +2118,13 @@ fn wire(st: &AppState, compact: bool) {
     });
     st.on_choose_download_dir(|| {
         with_app(|a| a.choose_download_dir());
+    });
+    st.on_set_close_to_tray(|k| {
+        with_app(|a| {
+            a.settings.close_to_tray = k;
+            a.save_settings();
+            a.refresh_settings();
+        });
     });
     st.on_set_keep_original(|k| {
         with_app(|a| {

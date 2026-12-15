@@ -18,6 +18,8 @@ chapters and cover art, so it also plays in any other player and stays yours aft
 - Bookmarks with notes.
 - Browse by series, author, narrator or your own collections.
 - A small always-on-top player for when you're doing other things.
+- A tray icon to pause or skip chapters without opening the window. Closing the window keeps
+  the book playing in the tray (you can turn that off in Settings).
 - Media keys and the desktop's media controls (MPRIS) work.
 - Choose the output device (speakers, headphones, Bluetooth).
 - Every book tints the window with a colour taken from its cover.
@@ -28,12 +30,33 @@ chapters and cover art, so it also plays in any other player and stays yours aft
 
 ## Installing
 
-There are no prebuilt packages yet, so you'll need to build it. It takes a few minutes the first time.
+### From a release (easiest)
 
-### 1. Install the dependencies
+1. Install FFmpeg, which Taleglass uses to read and play audio:
 
-You need a recent stable [Rust](https://rustup.rs) and FFmpeg. FFmpeg is used to read, play and
-convert audio, so Taleglass won't play anything without it.
+   ```bash
+   sudo apt install ffmpeg
+   ```
+
+   (Fedora: `sudo dnf install ffmpeg`, from RPM Fusion, or `ffmpeg-free`. Arch: `sudo pacman -S ffmpeg`.)
+
+2. Download the latest `taleglass-…-linux-x86_64.tar.gz` from the
+   [Releases page](https://github.com/Anderzenn/Taleglass/releases) and unpack it.
+3. Open a terminal in the unpacked folder and run:
+
+   ```bash
+   ./install.sh
+   ```
+
+Taleglass is now in your app menu. To remove it again, run `./install.sh --uninstall`. Your
+library and settings are left alone.
+
+The release build works on 64-bit Linux from the last few years (Ubuntu 22.04, Debian 12,
+Fedora 36 or newer, Arch and so on).
+
+### Building it yourself
+
+You need a recent stable [Rust](https://rustup.rs), FFmpeg, and a few development packages.
 
 Debian / Ubuntu / Mint / Pop!_OS:
 
@@ -47,23 +70,20 @@ Fedora:
 sudo dnf install ffmpeg gcc pkgconf-pkg-config alsa-lib-devel fontconfig-devel libxkbcommon-devel
 ```
 
-(On Fedora the full `ffmpeg` package comes from RPM Fusion. If you'd rather not add it, try
-`ffmpeg-free` instead.)
-
 Arch / Manjaro:
 
 ```bash
 sudo pacman -S ffmpeg base-devel alsa-lib fontconfig libxkbcommon
 ```
 
-### 2. Build and run
+Then get the code and build it. The first build takes a few minutes.
 
 ```bash
-git clone https://github.com/anderzenn/Audible_Linux.git
+git clone https://github.com/Anderzenn/Taleglass.git
 ```
 
 ```bash
-cd Audible_Linux
+cd Taleglass
 ```
 
 ```bash
@@ -188,8 +208,16 @@ RUST_LOG=taleglass=debug taleglass
 - Old `.aax` files from Audible's website need an "activation bytes" code, which isn't supported.
   Downloading through Taleglass gives you `.aaxc` files instead, which don't need it.
 - Progress isn't synced back to Audible, so your phone won't know where you got to.
-- There's no tray icon. The mini player (the arrows icon on the Now Playing screen) is the closest
-  thing.
+- The tray icon needs a desktop with tray support. KDE, Cinnamon, XFCE, MATE and Budgie have it.
+  On GNOME, install the "AppIndicator and KStatusNotifierItem Support" extension. Without it,
+  closing the window simply quits.
+- Only 64-bit Linux builds are published. Other systems need to build it themselves.
+
+## Making a release
+
+Pushing to `main` builds and tests Taleglass on GitHub. To publish a new version, change
+`version` in `Cargo.toml` and push. The build then tags it (for example `v0.2.0`) and creates a
+release with the Linux download attached.
 
 ## Built with
 

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Taleglass
+GenericName=Audiobook Player
+Comment=Listen to your audiobooks and Audible library
+Exec=taleglass
+Icon=taleglass
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=audiobook;audible;m4b;player;
+StartupWMClass=taleglass

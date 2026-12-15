@@ -1,0 +1,97 @@
+name: Build
+
+# Every push and pull request is built and tested.
+#
+# Releases: when main is pushed and the version in Cargo.toml has no tag yet, the same job
+# tags it (v1.2.3) and publishes a GitHub release with the Linux build attached. To make a
+# new release, bump `version` in Cargo.toml and push.
+#
+# Nothing is uploaded as a workflow artifact or cache, so this uses no Actions storage.
+# Release files are stored with the release itself.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    # Built on an older Ubuntu so the binary runs on older distributions too (glibc 2.35+).
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libasound2-dev libfontconfig-dev libxkbcommon-dev ffmpeg
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt
+          rustup default stable
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Work out whether to release
+        id: version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "v$version is already released; nothing to do."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Package
+        if: steps.version.outputs.release == 'true'
+        run: |
+          name="taleglass-${{ steps.version.outputs.version }}-linux-x86_64"
+          mkdir "$name"
+          cp target/release/taleglass "$name/"
+          cp packaging/taleglass.desktop packaging/install.sh assets/taleglass.png README.md "$name/"
+          cp ui/fonts/OFL.txt "$name/FONTS-LICENSE.txt"
+          tar -czf "$name.tar.gz" "$name"
+          sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+
+      - name: Publish release
+        if: steps.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          cat > notes.md <<NOTES
+          ## Install
+
+          1. Install FFmpeg if you don't have it (\`sudo apt install ffmpeg\`, \`sudo dnf install ffmpeg\` or \`sudo pacman -S ffmpeg\`).
+          2. Download \`taleglass-$version-linux-x86_64.tar.gz\` below and unpack it.
+          3. Run \`./install.sh\` in the unpacked folder. Taleglass then shows up in your app menu.
+
+          Built for 64-bit Linux (x86_64) with glibc 2.35 or newer: Ubuntu 22.04+, Debian 12+, Fedora 36+, Arch, and others from the last few years.
+          NOTES
+          gh release create "v$version" \
+            --target "$GITHUB_SHA" \
+            --title "Taleglass $version" \
+            --notes-file notes.md \
+            --generate-notes \
+            taleglass-*.tar.gz taleglass-*.tar.gz.sha256

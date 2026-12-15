@@ -5642,6 +5642,7 @@ dependencies = [
  "fs2",
  "hex",
  "image",
+ "ksni",
  "log",
  "open",
  "rand 0.8.8",

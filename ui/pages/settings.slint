@@ -348,6 +348,25 @@ export component SettingsView inherits Flickable {
             }
         }
 
+        if AppState.tray-available: Section {
+            title: "Tray icon";
+            note: "Taleglass sits in the system tray, where you can pause, skip chapters or bring the window back.";
+            HorizontalLayout {
+                alignment: start;
+                Btn {
+                    h: Theme.h-sm;
+                    kind: AppState.close-to-tray ? "tint" : "glass";
+                    text: AppState.close-to-tray ? "Closing the window keeps playing in the tray" : "Keep playing in the tray when the window is closed";
+                    icon: AppState.close-to-tray ? Icons.check : "";
+                    icon-size: 15px;
+                    text-size: 13px;
+                    clicked => {
+                        AppState.set-close-to-tray(!AppState.close-to-tray);
+                    }
+                }
+            }
+        }
+
         Section {
             title: "Keyboard";
             Shortcut {

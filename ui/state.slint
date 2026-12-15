@@ -147,6 +147,9 @@ export global AppState {
     callback choose-download-dir();
     in property <bool> keep-original;
     callback set-keep-original(bool);
+    in property <bool> tray-available;
+    in property <bool> close-to-tray: true;
+    callback set-close-to-tray(bool);
     in property <bool> ffmpeg-ok: true;
 
     // ── Feedback ──────────────────────────────────────────────────
