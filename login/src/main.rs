@@ -4,7 +4,9 @@
 //!
 //! It's a separate program so that Taleglass itself doesn't need WebKitGTK to run.
 //!
-//! Usage: taleglass-login <sign-in url>
+//! Usage: taleglass-login <sign-in url> [data folder]
+//! The data folder holds the web view's cookies and cache (Taleglass deletes it afterwards).
+//! Without one, WebView2 on Windows would use a folder next to this program, which may not be writable.
 //! Exit codes: 0 signed in, 1 bad arguments or no web view, 2 window closed by the user.
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
@@ -14,7 +16,7 @@ use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::WindowBuilder;
-use wry::{PageLoadEvent, WebViewBuilder};
+use wry::{PageLoadEvent, WebContext, WebViewBuilder};
 
 enum Done {
     Url(String),
@@ -40,6 +42,12 @@ fn main() {
         std::process::exit(1);
     };
 
+    let data_dir = std::env::args().nth(2).map(std::path::PathBuf::from);
+    if let Some(d) = &data_dir {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let mut context = WebContext::new(data_dir);
+
     let event_loop = EventLoopBuilder::<Done>::with_user_event().build();
     let window = match WindowBuilder::new()
         .with_title("Sign in to Audible")
@@ -55,7 +63,7 @@ fn main() {
 
     let on_nav = event_loop.create_proxy();
     let on_load = event_loop.create_proxy();
-    let builder = WebViewBuilder::new()
+    let builder = WebViewBuilder::new_with_web_context(&mut context)
         .with_url(start)
         .with_user_agent(USER_AGENT)
         .with_navigation_handler(move |url| {

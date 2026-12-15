@@ -320,7 +320,7 @@ impl Player {
                 cmd.arg("-i").arg(files.first().cloned().unwrap_or_default());
             }
             (Source::File(p), _) => {
-                cmd.arg("-i").arg(p);
+                cmd.args(crate::util::input_options(p)).arg("-i").arg(p);
             }
         }
         cmd.args(["-vn", "-sn", "-dn", "-map", "0:a:0"]);

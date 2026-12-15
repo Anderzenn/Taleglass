@@ -411,13 +411,13 @@ export component ProductView inherits Flickable {
                         }
                     }
                     if !AppState.product.owned && AppState.product.in-plus: Btn {
-                        kind: "glass";
-                        text: "Included with Plus: add on Audible";
-                        icon: Icons.external;
-                        icon-size: 15px;
-                        text-size: 13px;
+                        kind: AppState.product.buyable ? "glass" : "primary";
+                        h: AppState.product.buyable ? Theme.h-md : Theme.h-lg;
+                        text: AppState.buying ? "Adding…" : "Add to library with Plus";
+                        icon: Icons.plus;
+                        enabled: !AppState.buying;
                         clicked => {
-                            AppState.product-web();
+                            AppState.product-add();
                         }
                     }
 

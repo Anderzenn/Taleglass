@@ -544,6 +544,40 @@ impl App {
         });
     }
 
+    /// Add a title that comes with the account's plan (Audible Plus) to the library.
+    fn product_add(&mut self) {
+        if self.store.buying {
+            return;
+        }
+        let Some(p) = self.store.product.clone() else { return };
+        let Some(api) = self.store_api() else { return };
+        self.store.buying = true;
+        self.state().set_buying(true);
+        self.state().set_product_error("".into());
+        thread::spawn(move || {
+            let result = api.add_to_library(&p.asin);
+            post(move |a| {
+                a.store.buying = false;
+                a.state().set_buying(false);
+                match result {
+                    Ok(()) => {
+                        a.store.bought.insert(p.asin.clone());
+                        a.store_update_rows(Some(&p.asin));
+                        a.toast(&format!("Added “{}” to your library.", p.title));
+                        a.start_sync(false);
+                    }
+                    Err(e) => {
+                        log::warn!("adding {} to the library: {e:#}", p.asin);
+                        a.state().set_product_error(
+                            format!("Audible didn't add it: {e:#}. You can add it on the Audible website instead.")
+                                .into(),
+                        );
+                    }
+                }
+            });
+        });
+    }
+
     fn product_web(&mut self) {
         let Some(p) = &self.store.product else { return };
         let code = self.audible.as_ref().map(|c| c.locale.clone()).unwrap_or_else(|| self.settings.marketplace.clone());
@@ -589,6 +623,9 @@ pub(super) fn wire(st: &crate::AppState) {
     });
     st.on_product_web(|| {
         with_app(|a| a.product_web());
+    });
+    st.on_product_add(|| {
+        with_app(|a| a.product_add());
     });
     st.on_product_library(|| {
         with_app(|a| a.product_library());

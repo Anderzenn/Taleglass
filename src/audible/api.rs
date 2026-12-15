@@ -42,6 +42,21 @@ pub struct RemoteBook {
     pub percent_complete: f32,
 }
 
+/// Where Audible thinks a book was last listened to.
+#[derive(Clone, Debug)]
+pub struct LastPosition {
+    pub position_ms: i64,
+    /// Unix time of the last update, 0 when unknown.
+    pub updated: i64,
+}
+
+const LIBRARY_GROUPS: &str = "contributors,media,product_attrs,product_desc,product_details,product_extended_attrs,series,category_ladders,is_finished,percent_complete,relationships";
+
+/// Parent titles whose parts or episodes are separate items.
+fn has_children(it: &Value) -> bool {
+    matches!(it["content_delivery_type"].as_str(), Some("PodcastParent") | Some("MultiPartBook") | Some("Periodical"))
+}
+
 /// Where to download a book from and how to decrypt it.
 #[derive(Clone, Debug)]
 pub struct License {
@@ -49,6 +64,8 @@ pub struct License {
     pub format: String,
     /// AES key and IV for AAXC files, as hex. `None` for files without DRM.
     pub key_iv: Option<(String, String)>,
+    /// Which edition of the book this is; needed to save positions back to Audible.
+    pub acr: String,
 }
 
 pub struct Api {
@@ -113,18 +130,22 @@ impl Api {
         }
     }
 
-    /// Every title in the library, following the pages.
+    /// Every title in the library, following the pages. Podcasts and books Audible sells in
+    /// several parts come as one item per episode or part, grouped like a series.
     pub fn library(&self) -> Result<Vec<RemoteBook>> {
-        const GROUPS: &str = "contributors,media,product_attrs,product_desc,product_details,product_extended_attrs,series,category_ladders,is_finished,percent_complete";
         let mut out = Vec::new();
+        let mut parents = Vec::new();
         for page in 1..=50 {
-            let path =
-                format!("/1.0/library?num_results=1000&page={page}&response_groups={GROUPS}&image_sizes=500,1024");
+            let path = format!(
+                "/1.0/library?num_results=1000&page={page}&response_groups={LIBRARY_GROUPS}&image_sizes=500,1024"
+            );
             let v = self.call("GET", &path, None, &[])?;
             let items = v["items"].as_array().cloned().unwrap_or_default();
             let n = items.len();
             for it in items {
-                if let Some(b) = parse_item(&it) {
+                if has_children(&it) {
+                    parents.push(it);
+                } else if let Some(b) = parse_item(&it) {
                     out.push(b);
                 }
             }
@@ -132,7 +153,128 @@ impl Api {
                 break;
             }
         }
+        let known: std::collections::HashSet<String> = out.iter().map(|b| b.asin.clone()).collect();
+        for parent in parents {
+            match self.children(&parent) {
+                Ok(children) => out.extend(children.into_iter().filter(|c| !known.contains(&c.asin))),
+                Err(e) => log::warn!("parts of {}: {e:#}", parent["asin"].as_str().unwrap_or("?")),
+            }
+        }
         Ok(out)
+    }
+
+    /// The episodes of a podcast or the parts of a multi-part book.
+    fn children(&self, parent: &Value) -> Result<Vec<RemoteBook>> {
+        let asin = parent["asin"].as_str().unwrap_or_default();
+        let podcast = parent["content_delivery_type"].as_str() == Some("PodcastParent");
+        let mut items: Vec<Value> = Vec::new();
+        for page in 1..=20 {
+            let path = format!(
+                "/1.0/library?parent_asin={asin}&num_results=1000&page={page}&response_groups={LIBRARY_GROUPS}&image_sizes=500,1024"
+            );
+            let v = self.call("GET", &path, None, &[])?;
+            let list = v["items"].as_array().cloned().unwrap_or_default();
+            let n = list.len();
+            items.extend(list);
+            if n < 1000 {
+                break;
+            }
+        }
+        // Podcast episodes aren't always listed in the library itself; the catalog knows them.
+        if items.is_empty() {
+            let v =
+                self.call("GET", &format!("/1.0/catalog/products/{asin}?response_groups=relationships"), None, &[])?;
+            let mut kids: Vec<(i64, String)> = v["product"]["relationships"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|r| r["relationship_to_product"].as_str() == Some("child"))
+                .filter_map(|r| {
+                    let sort = r["sort"].as_str().and_then(|s| s.parse().ok()).or(r["sort"].as_i64()).unwrap_or(0);
+                    Some((sort, r["asin"].as_str()?.to_string()))
+                })
+                .collect();
+            kids.sort();
+            for chunk in kids.chunks(40) {
+                let asins = chunk.iter().map(|(_, a)| a.as_str()).collect::<Vec<_>>().join(",");
+                let v = self.call(
+                    "GET",
+                    &format!(
+                        "/1.0/catalog/products?asins={asins}&response_groups={LIBRARY_GROUPS}&image_sizes=500,1024"
+                    ),
+                    None,
+                    &[],
+                )?;
+                items.extend(v["products"].as_array().cloned().unwrap_or_default());
+            }
+        }
+        let parent_book = parse_item(parent);
+        let parent_title = parent_book.as_ref().map(|p| p.title.clone()).unwrap_or_default();
+        let mut out = Vec::new();
+        for (i, it) in items.iter().enumerate() {
+            let Some(mut b) = parse_item(it) else { continue };
+            b.series = parent_title.clone();
+            b.series_seq = (i + 1).to_string();
+            if let Some(p) = &parent_book {
+                if b.cover_url.is_empty() {
+                    b.cover_url = p.cover_url.clone();
+                }
+                if b.authors.is_empty() {
+                    b.authors = p.authors.clone();
+                }
+            }
+            if podcast && !b.genres.split(", ").any(|g| g == "Podcasts") {
+                b.genres = if b.genres.is_empty() { "Podcasts".into() } else { format!("Podcasts, {}", b.genres) };
+            }
+            out.push(b);
+        }
+        Ok(out)
+    }
+
+    /// Where Audible last saw each of these books, for the ones it knows about.
+    pub fn last_positions(&self, asins: &[String]) -> Result<std::collections::HashMap<String, LastPosition>> {
+        let mut out = std::collections::HashMap::new();
+        for chunk in asins.chunks(25) {
+            let v =
+                self.call("GET", &format!("/1.0/annotations/lastpositions?asins={}", chunk.join(",")), None, &[])?;
+            for a in v["asin_last_position_heard_annots"].as_array().into_iter().flatten() {
+                let (Some(asin), heard) = (a["asin"].as_str(), &a["last_position_heard"]) else { continue };
+                if heard["status"].as_str() == Some("DoesNotExist") {
+                    continue;
+                }
+                let Some(pos) = heard["position_ms"].as_i64() else { continue };
+                let updated = heard["last_updated"].as_str().map(parse_time).unwrap_or(0);
+                out.insert(asin.to_string(), LastPosition { position_ms: pos, updated });
+            }
+        }
+        Ok(out)
+    }
+
+    /// Tell Audible where you are in a book, so the phone app carries on from there.
+    pub fn set_last_position(&self, asin: &str, acr: &str, position_ms: i64) -> Result<()> {
+        let body = json!({ "acr": acr, "asin": asin, "position_ms": position_ms.max(0) });
+        self.call("PUT", &format!("/1.0/lastpositions/{asin}"), Some(&body), &[])?;
+        Ok(())
+    }
+
+    /// The content reference Audible wants alongside a saved position.
+    pub fn content_reference(&self, asin: &str) -> Result<String> {
+        let v = self.call(
+            "GET",
+            &format!("/1.0/content/{asin}/metadata?response_groups=content_reference&quality=High&drm_type=Adrm"),
+            None,
+            &[],
+        )?;
+        v["content_metadata"]["content_reference"]["acr"]
+            .as_str()
+            .map(str::to_string)
+            .context("Audible didn't say which edition of the book this is")
+    }
+
+    /// Add a title that's free with the account's plan (Audible Plus and the like) to the library.
+    pub fn add_to_library(&self, asin: &str) -> Result<()> {
+        self.call("POST", "/1.0/library/item", Some(&json!({ "asin": asin })), &[])?;
+        Ok(())
     }
 
     /// Ask for a download licence for one book.
@@ -171,7 +313,8 @@ impl Api {
             }
             _ => None,
         };
-        Ok(License { url, format, key_iv })
+        let acr = lic["content_metadata"]["content_reference"]["acr"].as_str().unwrap_or("").to_string();
+        Ok(License { url, format, key_iv, acr })
     }
 
     /// Chapter titles and times as Audible lists them.
@@ -202,13 +345,16 @@ fn parse_chapters(list: &Value) -> Vec<Chapter> {
     out
 }
 
+/// "2026-03-01T18:22:05.123Z" and similar, as Unix time.
+fn parse_time(s: &str) -> i64 {
+    chrono::DateTime::parse_from_rfc3339(s)
+        .map(|t| t.timestamp())
+        .or_else(|_| chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S%.f").map(|t| t.and_utc().timestamp()))
+        .unwrap_or(0)
+}
+
 fn parse_item(it: &Value) -> Option<RemoteBook> {
     let asin = it["asin"].as_str()?.to_string();
-    // Podcast shows and the parents of multi-part books can't be downloaded as one file.
-    match it["content_delivery_type"].as_str() {
-        Some("PodcastParent") | Some("MultiPartBook") | Some("Periodical") => return None,
-        _ => {}
-    }
     let s = |x: &Value| x.as_str().unwrap_or("").trim().to_string();
     let series = it["series"].as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null);
     let cover = ["1024", "500"].iter().find_map(|k| it["product_images"][*k].as_str()).unwrap_or("").to_string();
@@ -322,7 +468,8 @@ mod tests {
         assert_eq!(b.duration_ms, 90 * 60_000);
         assert_eq!(b.description, "Hi & bye");
         assert!(b.finished);
-        assert!(parse_item(&json!({"asin": "P", "content_delivery_type": "PodcastParent"})).is_none());
+        assert!(has_children(&json!({"asin": "P", "content_delivery_type": "PodcastParent"})));
+        assert!(!has_children(&v));
     }
 
     #[test]

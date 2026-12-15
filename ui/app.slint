@@ -1,7 +1,7 @@
 // Main window and compact player window.
 
 import { Theme, Icons, OsKind, Metrics } from "theme.slint";
-import { Page, BookItem, ChapterItem, BookmarkItem, GroupItem, NavCollection, Choice, Marketplace, StoreItem } from "types.slint";
+import { Page, BookItem, ChapterItem, BookmarkItem, GroupItem, NavCollection, Choice, Marketplace, StoreItem, SmartCollection } from "types.slint";
 import { AppState } from "state.slint";
 import { Icon, Btn, IconBtn, Eyebrow, Orb, Scrubber, Cover, SearchField, AppMark, TrafficLights, CaptionButtons } from "components.slint";
 import { Sidebar, HomeView, ShelfView, GroupsView, MiniPlayer } from "pages/library.slint";
@@ -10,7 +10,7 @@ import { BookView } from "pages/book.slint";
 import { SettingsView } from "pages/settings.slint";
 import { StoreView, ProductView } from "pages/store.slint";
 
-export { Theme, AppState, Page, OsKind, BookItem, ChapterItem, BookmarkItem, GroupItem, NavCollection, Choice, Marketplace, StoreItem }
+export { Theme, AppState, Page, OsKind, BookItem, ChapterItem, BookmarkItem, GroupItem, NavCollection, Choice, Marketplace, StoreItem, SmartCollection }
 
 // Places an orb by its centre and diameter, like a blurred CSS circle.
 component Glow inherits Orb {
@@ -225,9 +225,9 @@ export component MainWindow inherits Window {
     min-height: 620px;
 
     private property <bool> library-page: AppState.page != Page.player && AppState.page != Page.book && AppState.page != Page.settings && AppState.page != Page.product;
-    private property <color> glow: AppState.page == Page.book ? AppState.detail.ambient : AppState.page == Page.product ? AppState.product.book.ambient : AppState.has-current ? AppState.ambient : #C4572E;
-    private property <color> glow2: AppState.page == Page.book ? AppState.detail.tint : AppState.page == Page.product ? AppState.product.book.tint : AppState.current.tint;
-    animate glow { duration: 900ms; easing: ease-in-out; }
+    private property <color> glow: !AppState.opts.cover-tint ? #C4572E : AppState.page == Page.book ? AppState.detail.ambient : AppState.page == Page.product ? AppState.product.book.ambient : AppState.has-current ? AppState.ambient : #C4572E;
+    private property <color> glow2: !AppState.opts.cover-tint ? #2E4A6B : AppState.page == Page.book ? AppState.detail.tint : AppState.page == Page.product ? AppState.product.book.tint : AppState.current.tint;
+    animate glow, glow2 { duration: 900ms; easing: ease-in-out; }
     private property <length> popup-x;
     private property <length> popup-y;
 
@@ -271,7 +271,7 @@ export component MainWindow inherits Window {
                 if (e.modifiers.control || e.modifiers.meta) {
                     AppState.prev-chapter();
                 } else {
-                    AppState.skip(-15);
+                    AppState.skip(-1);
                 }
                 return accept;
             }
@@ -279,7 +279,7 @@ export component MainWindow inherits Window {
                 if (e.modifiers.control || e.modifiers.meta) {
                     AppState.next-chapter();
                 } else {
-                    AppState.skip(30);
+                    AppState.skip(1);
                 }
                 return accept;
             }
@@ -429,6 +429,20 @@ export component MainWindow inherits Window {
                                 label: "Switch to compact player";
                                 clicked => {
                                     AppState.open-compact();
+                                }
+                            }
+                            if AppState.update-phase == 5: VerticalLayout {
+                                alignment: center;
+                                Btn {
+                                    kind: "primary";
+                                    h: Theme.h-sm;
+                                    text: "Restart to update";
+                                    text-size: 13px;
+                                    icon: Icons.refresh;
+                                    icon-size: 15px;
+                                    clicked => {
+                                        AppState.restart-to-update();
+                                    }
                                 }
                             }
                             if root.library-page: IconBtn {
@@ -668,7 +682,7 @@ export component CompactWindow inherits Window {
     width: 400px;
     height: 680px;
 
-    private property <color> glow: AppState.ambient;
+    private property <color> glow: AppState.opts.cover-tint ? AppState.ambient : #C4572E;
     animate glow { duration: 900ms; }
 
     FocusScope {
@@ -678,11 +692,11 @@ export component CompactWindow inherits Window {
                 return accept;
             }
             if (e.text == Key.LeftArrow) {
-                AppState.skip(-15);
+                AppState.skip(-1);
                 return accept;
             }
             if (e.text == Key.RightArrow) {
-                AppState.skip(30);
+                AppState.skip(1);
                 return accept;
             }
             return reject;
@@ -849,11 +863,11 @@ export component CompactWindow inherits Window {
                         icon: Icons.back;
                         icon-size: 28px;
                         weight: 1.5;
-                        badge: "15";
+                        badge: AppState.skip-back-label;
                         tint: Theme.ink;
-                        label: "Back 15 seconds";
+                        label: "Back " + AppState.skip-back-label + " seconds";
                         clicked => {
-                            AppState.skip(-15);
+                            AppState.skip(-1);
                         }
                     }
                     IconBtn {
@@ -873,11 +887,11 @@ export component CompactWindow inherits Window {
                         icon: Icons.forward;
                         icon-size: 28px;
                         weight: 1.5;
-                        badge: "30";
+                        badge: AppState.skip-forward-label;
                         tint: Theme.ink;
-                        label: "Forward 30 seconds";
+                        label: "Forward " + AppState.skip-forward-label + " seconds";
                         clicked => {
-                            AppState.skip(30);
+                            AppState.skip(1);
                         }
                     }
                 }

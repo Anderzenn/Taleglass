@@ -31,6 +31,47 @@ pub struct Job {
     pub dest_dir: PathBuf,
     pub tmp_dir: PathBuf,
     pub keep_original: bool,
+    /// How files are arranged inside `dest_dir`.
+    pub layout: Layout,
+}
+
+/// Folder layout for downloaded books.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layout {
+    /// Author/Title.m4b
+    Author,
+    /// Author/Series/01 Title.m4b, or Author/Title.m4b outside a series
+    AuthorSeries,
+    /// Title.m4b
+    Flat,
+}
+
+impl Layout {
+    pub fn from_index(i: i32) -> Layout {
+        match i {
+            1 => Layout::AuthorSeries,
+            2 => Layout::Flat,
+            _ => Layout::Author,
+        }
+    }
+
+    /// Folder and file name (without extension) for a book.
+    pub fn place(self, dest: &Path, authors: &str, series: &str, seq: &str, title: &str) -> (PathBuf, String) {
+        let author = safe_name(authors.split(", ").next().filter(|s| !s.is_empty()).unwrap_or("Unknown author"));
+        match self {
+            Layout::Author => (dest.join(author), safe_name(title)),
+            Layout::AuthorSeries if !series.is_empty() => {
+                let name = match seq.parse::<f32>() {
+                    Ok(n) if n.fract() == 0.0 => format!("{:02} {title}", n as i64),
+                    _ if !seq.is_empty() => format!("{seq} {title}"),
+                    _ => title.to_string(),
+                };
+                (dest.join(author).join(safe_name(series)), safe_name(&name))
+            }
+            Layout::AuthorSeries => (dest.join(author), safe_name(title)),
+            Layout::Flat => (dest.to_path_buf(), safe_name(title)),
+        }
+    }
 }
 
 pub enum Progress {
@@ -43,6 +84,7 @@ pub struct Done {
     pub path: PathBuf,
     pub size: u64,
     pub chapters: Vec<Chapter>,
+    pub acr: String,
 }
 
 const DOWNLOAD_UA: &str = "Audible/671 CFNetwork/1240.0.4 Darwin/20.6.0";
@@ -55,10 +97,8 @@ pub fn run(api: &Api, job: &Job, cancel: Arc<AtomicBool>, mut progress: impl FnM
         Vec::new()
     });
 
-    let author_dir = safe_name(job.authors.split(", ").next().filter(|s| !s.is_empty()).unwrap_or("Unknown author"));
-    let folder = job.dest_dir.join(author_dir);
+    let (folder, base) = job.layout.place(&job.dest_dir, &job.authors, &job.series, &job.series_seq, &job.title);
     fs::create_dir_all(&folder).with_context(|| format!("creating {}", folder.display()))?;
-    let base = safe_name(&job.title);
     let target = folder.join(format!("{base}.m4b"));
 
     log::info!("licence for {}: format {:?}, encrypted: {}", job.asin, license.format, license.key_iv.is_some());
@@ -99,7 +139,7 @@ pub fn run(api: &Api, job: &Job, cancel: Arc<AtomicBool>, mut progress: impl FnM
     }
 
     let size = fs::metadata(&target).map(|m| m.len()).unwrap_or(0);
-    Ok(Done { path: target, size, chapters })
+    Ok(Done { path: target, size, chapters, acr: license.acr })
 }
 
 fn download_file(license: &License, to: &Path, cancel: &AtomicBool, progress: &mut impl FnMut(Progress)) -> Result<()> {
@@ -234,6 +274,7 @@ mod tests {
             cover: None,
             dest_dir: PathBuf::new(),
             tmp_dir: PathBuf::new(),
+            layout: Layout::Author,
             keep_original: false,
         };
         let ch = vec![Chapter { title: "One".into(), start_ms: 0, length_ms: 1500, file: None }];
@@ -290,6 +331,7 @@ mod tests {
             cover: Some(cover.clone()),
             dest_dir: dir.clone(),
             tmp_dir: dir.clone(),
+            layout: Layout::Author,
             keep_original: false,
         };
         let chapters = vec![

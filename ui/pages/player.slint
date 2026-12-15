@@ -541,11 +541,11 @@ export component PlayerView inherits Rectangle {
                     icon: Icons.back;
                     icon-size: 30px;
                     weight: 1.5;
-                    badge: "15";
+                    badge: AppState.skip-back-label;
                     tint: Theme.ink;
-                    label: "Back 15 seconds";
+                    label: "Back " + AppState.skip-back-label + " seconds";
                     clicked => {
-                        AppState.skip(-15);
+                        AppState.skip(-1);
                     }
                 }
                 IconBtn {
@@ -564,11 +564,11 @@ export component PlayerView inherits Rectangle {
                     icon: Icons.forward;
                     icon-size: 30px;
                     weight: 1.5;
-                    badge: "30";
+                    badge: AppState.skip-forward-label;
                     tint: Theme.ink;
-                    label: "Forward 30 seconds";
+                    label: "Forward " + AppState.skip-forward-label + " seconds";
                     clicked => {
-                        AppState.skip(30);
+                        AppState.skip(1);
                     }
                 }
                 IconBtn {

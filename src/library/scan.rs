@@ -13,7 +13,7 @@ use super::db::{Book, Chapter, Db};
 use super::probe;
 use crate::util::{file_stem, natural_key};
 
-const SINGLE_EXT: &[&str] = &["m4b", "m4a", "aac", "mp4"];
+const SINGLE_EXT: &[&str] = &["m4b", "m4a", "aac", "mp4", "aax"];
 const PART_EXT: &[&str] = &["mp3", "opus", "ogg", "oga", "flac", "wav", "wma"];
 const COVER_NAMES: &[&str] = &["cover", "folder", "front", "album", "artwork"];
 

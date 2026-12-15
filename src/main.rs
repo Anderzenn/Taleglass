@@ -8,6 +8,7 @@ mod library;
 mod media_keys;
 mod player;
 mod tray;
+mod update;
 mod util;
 
 use anyhow::Result;
@@ -61,14 +62,21 @@ fn main() -> Result<()> {
         app::with_app(|a| a.tick());
     });
 
-    main.show()?;
+    let hidden = app::with_app(|a| a.start_hidden()).unwrap_or(false);
+    if hidden {
+        app::with_app(|a| a.note_hidden_start());
+    } else {
+        main.show()?;
+    }
     // Some window managers (and none at all) start at the minimum size; ask for the real one.
     let weak = main.as_weak();
     slint::Timer::single_shot(Duration::from_millis(50), move || {
         if let Some(w) = weak.upgrade() {
-            w.window().set_size(slint::LogicalSize::new(1360.0, 880.0));
+            if !hidden {
+                w.window().set_size(slint::LogicalSize::new(1360.0, 880.0));
+            }
         }
-        app::with_app(|a| a.attach_media_keys());
+        app::with_app(|a| a.attach_platform());
     });
     slint::run_event_loop_until_quit()?;
     app::with_app(|a| a.shutdown());

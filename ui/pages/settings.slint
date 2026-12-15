@@ -1,26 +1,69 @@
-// Settings: Audible account, library folders, downloads, shortcuts.
+// Settings: a list of sections on the left, the options of the chosen one on the right.
 
 import { Theme, Icons, OsKind } from "../theme.slint";
 import { AppState } from "../state.slint";
 import { Icon, Btn, IconBtn, Eyebrow, Field, Kbd } from "../components.slint";
 
-component Section inherits Rectangle {
+// ── Building blocks ───────────────────────────────────────────────
+
+component SectionItem inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <int> index;
+    private property <bool> current: AppState.settings-section == index;
+    height: 40px;
+    border-radius: 12px;
+    background: current ? #FFFFFF14 : ta.has-hover ? #FFFFFF0A : transparent;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                data: root.icon;
+                size: 17px;
+                tint: root.current ? Theme.accent : Theme.ink-4;
+            }
+        }
+        Text {
+            text: root.text;
+            font-size: 14px;
+            font-weight: root.current ? 600 : 400;
+            color: root.current ? Theme.ink : Theme.ink-3;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            AppState.settings-section = root.index;
+        }
+    }
+}
+
+// A card of settings rows.
+component Group inherits Rectangle {
     in property <string> title;
     in property <string> note;
-    border-radius: 26px;
+    border-radius: 22px;
     background: #12141C80;
     border-width: 1px;
     border-color: Theme.line;
     VerticalLayout {
-        padding: 24px;
-        spacing: 16px;
-        VerticalLayout {
-            spacing: 6px;
+        padding-left: 22px;
+        padding-right: 22px;
+        padding-top: 18px;
+        padding-bottom: 8px;
+        spacing: 0px;
+        if root.title != "": VerticalLayout {
+            spacing: 4px;
+            padding-bottom: 6px;
             Text {
                 text: root.title;
-                font-size: 20px;
+                font-size: 16px;
                 font-weight: 600;
-                letter-spacing: -0.3px;
                 color: Theme.ink;
             }
             if root.note != "": Text {
@@ -32,6 +75,140 @@ component Section inherits Rectangle {
         }
         @children
     }
+}
+
+// One option: name and explanation on the left, the control on the right.
+component Row inherits Rectangle {
+    in property <string> title;
+    in property <string> note;
+    in property <bool> last;
+    min-height: 64px;
+    HorizontalLayout {
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 24px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 3px;
+            Text {
+                text: root.title;
+                font-size: 14px;
+                font-weight: 500;
+                color: Theme.ink;
+                wrap: word-wrap;
+            }
+            if root.note != "": Text {
+                text: root.note;
+                font-size: 12px;
+                color: Theme.ink-5;
+                wrap: word-wrap;
+            }
+        }
+        HorizontalLayout {
+            horizontal-stretch: 0;
+            alignment: end;
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 8px;
+                    @children
+                }
+            }
+        }
+    }
+    if !root.last: Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: #FFFFFF0D;
+    }
+}
+
+component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    width: 46px;
+    height: 26px;
+    border-radius: 13px;
+    opacity: enabled ? 1 : 0.4;
+    background: on ? Theme.accent : #FFFFFF24;
+    animate background { duration: 150ms; }
+    Rectangle {
+        x: root.on ? parent.width - self.width - 3px : 3px;
+        y: 3px;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: root.on ? Theme.accent-ink : #E6E9F0;
+        animate x { duration: 150ms; easing: ease-out; }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            if (root.enabled) {
+                root.toggled(!root.on);
+            }
+        }
+    }
+}
+
+component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in property <int> selected;
+    callback picked(int);
+    height: 34px;
+    width: row.preferred-width;
+    border-radius: 17px;
+    background: #FFFFFF0D;
+    border-width: 1px;
+    border-color: #FFFFFF14;
+    row := HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        for o[i] in root.options: Rectangle {
+            border-radius: 14px;
+            width: label.preferred-width + 24px;
+            background: root.selected == i ? Theme.ink : seg-ta.has-hover ? #FFFFFF14 : transparent;
+            label := Text {
+                text: o;
+                font-size: 12px;
+                font-weight: root.selected == i ? 600 : 400;
+                color: root.selected == i ? #0B0C10 : Theme.ink-3;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            seg-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.picked(i);
+                }
+            }
+        }
+    }
+}
+
+component PathRow inherits HorizontalLayout {
+    in property <string> path;
+    spacing: 12px;
+    height: 40px;
+    VerticalLayout {
+        alignment: center;
+        Icon {
+            data: Icons.folder;
+            tint: Theme.ink-4;
+        }
+    }
+    Text {
+        text: root.path;
+        font-size: 13px;
+        font-family: Theme.mono;
+        color: Theme.ink;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+        overflow: elide;
+    }
+    @children
 }
 
 component Step inherits HorizontalLayout {
@@ -60,92 +237,353 @@ component Step inherits HorizontalLayout {
     }
 }
 
-component Shortcut inherits HorizontalLayout {
+component Shortcut inherits Rectangle {
     in property <string> keys;
     in property <string> action;
-    spacing: 12px;
-    height: 30px;
+    in property <bool> last;
+    height: 48px;
     HorizontalLayout {
-        width: 120px;
-        alignment: start;
-        Kbd {
-            text: root.keys;
-            y: 4px;
+        spacing: 12px;
+        Text {
+            text: root.action;
+            font-size: 14px;
+            color: Theme.ink-2;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            Kbd {
+                text: root.keys;
+            }
         }
     }
-    Text {
-        text: root.action;
-        font-size: 13px;
-        color: Theme.ink-3;
-        vertical-alignment: center;
+    if !root.last: Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: #FFFFFF0D;
     }
 }
 
-export component SettingsView inherits Flickable {
-    min-height: 0px;
-    max-width: 100000px;
-    max-height: 100000px;
-    private property <string> pasted;
-    VerticalLayout {
-        alignment: start;
-        padding-top: 8px;
-        padding-left: 32px;
-        padding-right: 32px;
-        padding-bottom: 32px;
-        spacing: 24px;
+component PageTitle inherits VerticalLayout {
+    in property <string> title;
+    in property <string> note;
+    spacing: 6px;
+    padding-bottom: 4px;
+    Text {
+        text: root.title;
+        font-size: 26px;
+        font-weight: 600;
+        letter-spacing: -0.5px;
+        color: Theme.ink;
+    }
+    if root.note != "": Text {
+        text: root.note;
+        font-size: 14px;
+        color: Theme.ink-5;
+        wrap: word-wrap;
+    }
+}
 
-        Text {
-            text: "Settings";
-            font-size: 28px;
-            font-weight: 600;
-            letter-spacing: -0.6px;
-            color: Theme.ink;
-        }
+// ── Sections ──────────────────────────────────────────────────────
 
-        if !AppState.ffmpeg-ok: Rectangle {
-            border-radius: 18px;
-            background: #C42B1C33;
-            border-width: 1px;
-            border-color: #C42B1C88;
-            HorizontalLayout {
-                padding: 16px;
-                Text {
-                    text: Theme.platform == OsKind.linux
-                        ? "FFmpeg was not found. Taleglass uses ffmpeg and ffprobe to play and convert audio. Install it from your distribution's package manager (for example: sudo apt install ffmpeg) and restart the app."
-                        : Theme.platform == OsKind.macos
-                        ? "FFmpeg was not found. Taleglass uses ffmpeg and ffprobe to play and convert audio. The download from the Releases page includes it; if you built Taleglass yourself, install it with Homebrew (brew install ffmpeg) and restart the app."
-                        : "FFmpeg was not found. Taleglass uses ffmpeg.exe and ffprobe.exe to play and convert audio. Reinstalling from the Releases page puts them back; if you built Taleglass yourself, place them next to taleglass.exe and restart the app.";
-                    font-size: 13px;
-                    color: Theme.ink;
-                    wrap: word-wrap;
+component GeneralSection inherits VerticalLayout {
+    spacing: 18px;
+    PageTitle {
+        title: "General";
+    }
+    Group {
+        Row {
+            title: "Open on";
+            note: "The screen Taleglass shows when it starts.";
+            Segmented {
+                options: ["Home", "Library", "Now playing"];
+                selected: AppState.opts.start-page;
+                picked(i) => {
+                    AppState.set-choice("start-page", i);
                 }
             }
         }
+        Row {
+            title: "Keep playing in the tray";
+            note: AppState.tray-available ? "Closing the window leaves Taleglass running in the system tray, so the book keeps playing." : "Your desktop has no system tray, so closing the window quits Taleglass.";
+            Switch {
+                on: AppState.opts.close-to-tray;
+                enabled: AppState.tray-available;
+                toggled(v) => {
+                    AppState.set-flag("close-to-tray", v);
+                }
+            }
+        }
+        Row {
+            title: "Start in the tray";
+            note: "Don't show the window when Taleglass starts. Open it from the tray icon.";
+            last: true;
+            Switch {
+                on: AppState.opts.start-hidden;
+                enabled: AppState.tray-available;
+                toggled(v) => {
+                    AppState.set-flag("start-hidden", v);
+                }
+            }
+        }
+    }
+}
 
-        Section {
-            title: "Audible";
-            note: AppState.audible-connected ? AppState.audible-account : "Sign in once to see the books you own on Audible. Downloads are saved as regular M4B files with chapters, so they play in any app.";
+component PlaybackSection inherits VerticalLayout {
+    spacing: 18px;
+    PageTitle {
+        title: "Playback";
+    }
+    Group {
+        Row {
+            title: "Skip back";
+            note: "The ← key and the back button.";
+            Segmented {
+                options: ["5 s", "10 s", "15 s", "30 s", "45 s", "60 s"];
+                selected: AppState.opts.skip-back;
+                picked(i) => {
+                    AppState.set-choice("skip-back", i);
+                }
+            }
+        }
+        Row {
+            title: "Skip forward";
+            note: "The → key and the forward button.";
+            Segmented {
+                options: ["5 s", "10 s", "15 s", "30 s", "45 s", "60 s"];
+                selected: AppState.opts.skip-forward;
+                picked(i) => {
+                    AppState.set-choice("skip-forward", i);
+                }
+            }
+        }
+        Row {
+            title: "Speed for new books";
+            note: "Each book remembers its own speed once you change it.";
+            Segmented {
+                options: ["0.8×", "1×", "1.25×", "1.5×", "2×"];
+                selected: AppState.opts.default-speed;
+                picked(i) => {
+                    AppState.set-choice("default-speed", i);
+                }
+            }
+        }
+        Row {
+            title: "Rewind when resuming";
+            note: "After a pause of a minute or more, go back a little so you don't lose the thread.";
+            Segmented {
+                options: ["Off", "2 s", "3 s", "5 s", "10 s", "30 s"];
+                selected: AppState.opts.rewind;
+                picked(i) => {
+                    AppState.set-choice("rewind", i);
+                }
+            }
+        }
+        Row {
+            title: "Continue with the next book in a series";
+            note: "When a book ends, start the next one in its series if it's ready to play.";
+            Switch {
+                on: AppState.opts.continue-series;
+                toggled(v) => {
+                    AppState.set-flag("continue-series", v);
+                }
+            }
+        }
+        Row {
+            title: "Fade out the sleep timer";
+            note: "Lower the volume over the last few seconds instead of stopping suddenly.";
+            last: true;
+            Switch {
+                on: AppState.opts.sleep-fade;
+                toggled(v) => {
+                    AppState.set-flag("sleep-fade", v);
+                }
+            }
+        }
+    }
+    Group {
+        title: "Output";
+        note: "Where the sound goes. You can also change this from the player.";
+        for o[i] in AppState.outputs: Row {
+            title: o.label;
+            last: i == AppState.outputs.length - 1;
+            if o.selected: Icon {
+                data: Icons.check;
+                tint: Theme.accent;
+                size: 18px;
+            }
+            if !o.selected: Btn {
+                kind: "glass";
+                h: Theme.h-sm;
+                text: "Use";
+                text-size: 13px;
+                clicked => {
+                    AppState.pick-output(i);
+                }
+            }
+        }
+    }
+}
 
-            if AppState.audible-connected: VerticalLayout {
-                spacing: 12px;
-                HorizontalLayout {
-                    spacing: 10px;
-                    alignment: start;
-                    Btn {
-                        kind: "primary";
-                        text: AppState.audible-busy ? "Syncing…" : "Sync library";
-                        icon: Icons.refresh;
-                        enabled: !AppState.audible-busy;
-                        clicked => {
-                            AppState.audible-sync();
-                        }
+component LibrarySection inherits VerticalLayout {
+    spacing: 18px;
+    PageTitle {
+        title: "Library";
+    }
+    Group {
+        title: "Folders";
+        note: "Audiobooks in these folders show up in your library. A single M4B, M4A, MP3, Opus, FLAC or AAX file is one book; a folder full of MP3s is read as one book with a chapter per file.";
+        VerticalLayout {
+            padding-top: 6px;
+            padding-bottom: 14px;
+            spacing: 4px;
+            for f[i] in AppState.folders: PathRow {
+                path: f;
+                IconBtn {
+                    h: Theme.h-sm;
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.close;
+                    label: "Remove folder";
+                    clicked => {
+                        AppState.remove-folder(i);
                     }
-                    Btn {
-                        kind: "glass";
-                        text: "Sign out";
-                        clicked => {
-                            AppState.audible-sign-out();
-                        }
+                }
+            }
+            if AppState.folders.length == 0: Text {
+                text: "No folders yet.";
+                font-size: 13px;
+                color: Theme.ink-5;
+            }
+            HorizontalLayout {
+                padding-top: 8px;
+                spacing: 10px;
+                alignment: start;
+                Btn {
+                    kind: "glass";
+                    h: Theme.h-sm;
+                    text: "Add folder";
+                    text-size: 13px;
+                    icon: Icons.folder-plus;
+                    icon-size: 15px;
+                    clicked => {
+                        AppState.add-folder();
+                    }
+                }
+                Btn {
+                    kind: "ghost";
+                    h: Theme.h-sm;
+                    text: "Scan again";
+                    text-size: 13px;
+                    icon: Icons.refresh;
+                    icon-size: 15px;
+                    clicked => {
+                        AppState.rescan();
+                    }
+                }
+            }
+        }
+    }
+    Group {
+        Row {
+            title: "Look for new books at start";
+            note: "Scan the folders above each time Taleglass starts.";
+            Switch {
+                on: AppState.opts.scan-on-start;
+                toggled(v) => {
+                    AppState.set-flag("scan-on-start", v);
+                }
+            }
+        }
+        Row {
+            title: "Automatic collections";
+            note: "Sort books into collections by genre, plus In progress, Not started and Finished. They update by themselves.";
+            Switch {
+                on: AppState.opts.auto-collections;
+                toggled(v) => {
+                    AppState.set-flag("auto-collections", v);
+                }
+            }
+        }
+        Row {
+            title: "Sort books by";
+            Segmented {
+                options: ["Recently played", "Recently added", "Title", "Author", "Length"];
+                selected: AppState.opts.library-sort;
+                picked(i) => {
+                    AppState.set-choice("library-sort", i);
+                }
+            }
+        }
+        Row {
+            title: "Hide finished books on Home";
+            note: "Leave books you've finished out of \"Recently added\".";
+            last: true;
+            Switch {
+                on: AppState.opts.hide-finished-home;
+                toggled(v) => {
+                    AppState.set-flag("hide-finished-home", v);
+                }
+            }
+        }
+    }
+    Group {
+        title: "Old Audible files (.aax)";
+        note: "Files downloaded from the Audible website in the .aax format need your account's activation bytes to play: eight letters and digits. You can look them up with audible-cli (\"audible activation-bytes\"). Books downloaded through Taleglass don't need this.";
+        HorizontalLayout {
+            padding-top: 6px;
+            padding-bottom: 16px;
+            spacing: 8px;
+            bytes := Field {
+                horizontal-stretch: 1;
+                mono: true;
+                placeholder: "1a2b3c4d";
+                text: AppState.opts.activation-bytes;
+                accepted(t) => {
+                    AppState.set-text("activation-bytes", t);
+                }
+            }
+            Btn {
+                kind: "glass";
+                text: "Save";
+                clicked => {
+                    AppState.set-text("activation-bytes", bytes.text);
+                }
+            }
+        }
+    }
+}
+
+component AudibleSection inherits VerticalLayout {
+    spacing: 18px;
+    PageTitle {
+        title: "Audible";
+        note: AppState.audible-connected ? AppState.audible-account : "Sign in once to see the books you own on Audible, browse the store and download your books as regular M4B files.";
+    }
+
+    Group {
+        VerticalLayout {
+            padding-top: 4px;
+            padding-bottom: 16px;
+            spacing: 14px;
+
+            if AppState.audible-connected: HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                Btn {
+                    kind: "primary";
+                    text: AppState.audible-busy ? "Syncing…" : "Sync now";
+                    icon: Icons.refresh;
+                    enabled: !AppState.audible-busy;
+                    clicked => {
+                        AppState.audible-sync();
+                    }
+                }
+                Btn {
+                    kind: "glass";
+                    text: "Sign out";
+                    clicked => {
+                        AppState.audible-sign-out();
                     }
                 }
             }
@@ -153,7 +591,7 @@ export component SettingsView inherits Flickable {
             if !AppState.audible-connected && AppState.login-url == "": VerticalLayout {
                 spacing: 14px;
                 Eyebrow {
-                    text: "STORE";
+                    text: "YOUR AUDIBLE STORE";
                     font-size: 11px;
                 }
                 HorizontalLayout {
@@ -288,130 +726,140 @@ export component SettingsView inherits Flickable {
                 wrap: word-wrap;
             }
         }
+    }
 
-        Section {
-            title: "Folders";
-            note: "Audiobooks in these folders show up in your library. A single M4B, M4A, MP3, Opus or FLAC file is one book; a folder full of MP3s is read as one book with a chapter per file.";
-            for f[i] in AppState.folders: HorizontalLayout {
-                spacing: 12px;
-                height: 40px;
-                Icon {
-                    data: Icons.folder;
-                    tint: Theme.ink-4;
-                }
-                Text {
-                    text: f;
-                    font-size: 13px;
-                    font-family: Theme.mono;
-                    color: Theme.ink;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
-                    overflow: elide;
-                }
-                IconBtn {
-                    h: Theme.h-sm;
-                    icon: Icons.close;
-                    label: "Remove folder";
-                    clicked => {
-                        AppState.remove-folder(i);
-                    }
-                }
-            }
-            HorizontalLayout {
-                spacing: 10px;
-                alignment: start;
-                Btn {
-                    kind: "glass";
-                    text: "Add folder";
-                    icon: Icons.folder-plus;
-                    clicked => {
-                        AppState.add-folder();
-                    }
-                }
-                Btn {
-                    kind: "ghost";
-                    text: "Scan again";
-                    icon: Icons.refresh;
-                    clicked => {
-                        AppState.rescan();
-                    }
+    Group {
+        Row {
+            title: "Sync when Taleglass starts";
+            note: "Check Audible for new books each time you open Taleglass.";
+            Switch {
+                on: AppState.opts.sync-on-start;
+                toggled(v) => {
+                    AppState.set-flag("sync-on-start", v);
                 }
             }
         }
+        Row {
+            title: "Sync listening progress";
+            note: "Save where you are to Audible, and carry on from where you stopped on your phone or another computer.";
+            Switch {
+                on: AppState.opts.sync-progress;
+                toggled(v) => {
+                    AppState.set-flag("sync-progress", v);
+                }
+            }
+        }
+        Row {
+            title: "Download new books automatically";
+            note: "Books you buy are downloaded as soon as they show up in your library.";
+            last: true;
+            Switch {
+                on: AppState.opts.auto-download;
+                toggled(v) => {
+                    AppState.set-flag("auto-download", v);
+                }
+            }
+        }
+    }
+}
 
-        Section {
-            title: "Downloads";
-            note: "Books from Audible are downloaded, decrypted with your account's own key and saved here as M4B files.";
-            HorizontalLayout {
-                spacing: 12px;
-                height: 40px;
-                Icon {
-                    data: Icons.folder;
-                    tint: Theme.ink-4;
-                }
-                Text {
-                    text: AppState.download-dir;
-                    font-size: 13px;
-                    font-family: Theme.mono;
-                    color: Theme.ink;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
-                    overflow: elide;
-                }
+component DownloadsSection inherits VerticalLayout {
+    spacing: 18px;
+    PageTitle {
+        title: "Downloads";
+        note: "Books from Audible are downloaded, decrypted with your account's own key and saved as M4B files with chapters and cover art.";
+    }
+    Group {
+        title: "Save books in";
+        VerticalLayout {
+            padding-top: 4px;
+            padding-bottom: 14px;
+            PathRow {
+                path: AppState.download-dir;
                 Btn {
                     kind: "glass";
                     h: Theme.h-sm;
+                    y: (parent.height - self.height) / 2;
                     text: "Change";
+                    text-size: 13px;
                     clicked => {
                         AppState.choose-download-dir();
                     }
                 }
             }
-            HorizontalLayout {
-                spacing: 12px;
-                alignment: start;
-                Btn {
-                    h: Theme.h-sm;
-                    kind: AppState.keep-original ? "tint" : "glass";
-                    text: AppState.keep-original ? "Keeping the original .aaxc files" : "Keep the original .aaxc files";
-                    icon: AppState.keep-original ? Icons.check : "";
-                    icon-size: 15px;
-                    text-size: 13px;
-                    clicked => {
-                        AppState.set-keep-original(!AppState.keep-original);
-                    }
+        }
+    }
+    Group {
+        Row {
+            title: "Folders";
+            note: AppState.opts.file-layout == 0 ? "Author / Title.m4b" : AppState.opts.file-layout == 1 ? "Author / Series / 01 Title.m4b" : "Title.m4b, all in one folder";
+            Segmented {
+                options: ["By author", "By author and series", "All together"];
+                selected: AppState.opts.file-layout;
+                picked(i) => {
+                    AppState.set-choice("file-layout", i);
                 }
             }
         }
-
-        if AppState.tray-available: Section {
-            title: "Tray icon";
-            note: "Taleglass sits in the system tray, where you can pause, skip chapters or bring the window back.";
-            HorizontalLayout {
-                alignment: start;
-                Btn {
-                    h: Theme.h-sm;
-                    kind: AppState.close-to-tray ? "tint" : "glass";
-                    text: AppState.close-to-tray ? "Closing the window keeps playing in the tray" : "Keep playing in the tray when the window is closed";
-                    icon: AppState.close-to-tray ? Icons.check : "";
-                    icon-size: 15px;
-                    text-size: 13px;
-                    clicked => {
-                        AppState.set-close-to-tray(!AppState.close-to-tray);
-                    }
+        Row {
+            title: "Keep the original files";
+            note: "Also keep the encrypted .aaxc download and its key next to the M4B, for use with other tools.";
+            last: true;
+            Switch {
+                on: AppState.opts.keep-original;
+                toggled(v) => {
+                    AppState.set-flag("keep-original", v);
                 }
             }
         }
+    }
+}
 
-        Section {
-            title: "Keyboard";
+component AppearanceSection inherits VerticalLayout {
+    spacing: 18px;
+    PageTitle {
+        title: "Appearance";
+    }
+    Group {
+        Row {
+            title: "Tint the window with the cover";
+            note: "Take the background glow from the cover of the book you're listening to.";
+            Switch {
+                on: AppState.opts.cover-tint;
+                toggled(v) => {
+                    AppState.set-flag("cover-tint", v);
+                }
+            }
+        }
+        Row {
+            title: "Show time left in the book";
+            note: "In the player bar, count down to the end of the book instead of the end of the chapter.";
+            last: true;
+            Switch {
+                on: AppState.opts.show-time-left;
+                toggled(v) => {
+                    AppState.set-flag("show-time-left", v);
+                }
+            }
+        }
+    }
+}
+
+component ShortcutsSection inherits VerticalLayout {
+    spacing: 18px;
+    PageTitle {
+        title: "Keyboard shortcuts";
+    }
+    Group {
+        VerticalLayout {
+            padding-bottom: 8px;
             Shortcut {
                 keys: "Space";
                 action: "Play or pause";
             }
             Shortcut {
                 keys: "← / →";
-                action: "Back 15 seconds / forward 30 seconds";
+                action: "Back " + AppState.skip-back-label + " seconds / forward " + AppState.skip-forward-label + " seconds";
             }
             Shortcut {
                 keys: Theme.mod-key + " ← / →";
@@ -432,7 +880,248 @@ export component SettingsView inherits Flickable {
             Shortcut {
                 keys: "Esc";
                 action: "Go back";
+                last: true;
             }
+        }
+    }
+}
+
+component AboutSection inherits VerticalLayout {
+    spacing: 18px;
+    PageTitle {
+        title: "About";
+    }
+    Group {
+        Row {
+            title: "Taleglass " + AppState.app-version;
+            note: "An audiobook player for your own files and your Audible library.";
+            Btn {
+                kind: "glass";
+                h: Theme.h-sm;
+                text: "Website";
+                text-size: 13px;
+                icon: Icons.external;
+                icon-size: 15px;
+                clicked => {
+                    AppState.open-url("https://github.com/Anderzenn/Taleglass");
+                }
+            }
+        }
+        Row {
+            title: "Updates";
+            note: AppState.update-phase == 0 ? (AppState.update-can-install ? "Taleglass looks for new versions on GitHub." : "This copy wasn't installed from a release, so it can only tell you about new versions.") : AppState.update-text;
+            if AppState.update-phase == 4: Rectangle {
+                width: 120px;
+                height: 6px;
+                border-radius: 3px;
+                background: #FFFFFF14;
+                Rectangle {
+                    x: 0px;
+                    width: parent.width * AppState.update-progress;
+                    border-radius: 3px;
+                    background: Theme.accent;
+                    animate width { duration: 200ms; }
+                }
+            }
+            if AppState.update-phase == 3: Btn {
+                kind: "primary";
+                h: Theme.h-sm;
+                text: AppState.update-can-install ? "Update now" : "Get it";
+                text-size: 13px;
+                clicked => {
+                    AppState.get-update();
+                }
+            }
+            if AppState.update-phase == 5: Btn {
+                kind: "primary";
+                h: Theme.h-sm;
+                text: "Restart now";
+                text-size: 13px;
+                icon: Icons.refresh;
+                icon-size: 15px;
+                clicked => {
+                    AppState.restart-to-update();
+                }
+            }
+            if AppState.update-phase != 3 && AppState.update-phase != 4 && AppState.update-phase != 5: Btn {
+                kind: "glass";
+                h: Theme.h-sm;
+                text: AppState.update-phase == 1 ? "Checking…" : "Check now";
+                text-size: 13px;
+                clicked => {
+                    AppState.check-update();
+                }
+            }
+        }
+        Row {
+            title: "Check for updates automatically";
+            note: "Shortly after starting, and every few hours while Taleglass is open.";
+            Switch {
+                on: AppState.opts.check-updates;
+                toggled(v) => {
+                    AppState.set-flag("check-updates", v);
+                }
+            }
+        }
+        if AppState.update-can-install: Row {
+            title: "Install updates automatically";
+            note: "Download new versions in the background. They're checked against the published checksum and take effect the next time Taleglass starts.";
+            Switch {
+                on: AppState.opts.auto-update;
+                toggled(v) => {
+                    AppState.set-flag("auto-update", v);
+                }
+            }
+        }
+        Row {
+            title: "Your data";
+            note: AppState.data-dir;
+            Btn {
+                kind: "glass";
+                h: Theme.h-sm;
+                text: "Open folder";
+                text-size: 13px;
+                icon: Icons.folder;
+                icon-size: 15px;
+                clicked => {
+                    AppState.open-data-dir();
+                }
+            }
+        }
+        Row {
+            title: "FFmpeg";
+            note: AppState.ffmpeg-ok ? "Found. Taleglass uses it to play and convert audio." : (Theme.platform == OsKind.linux
+                ? "Not found. Install it from your distribution's package manager (for example: sudo apt install ffmpeg) and restart Taleglass."
+                : Theme.platform == OsKind.macos
+                ? "Not found. The download from the Releases page includes it; if you built Taleglass yourself, install it with Homebrew (brew install ffmpeg) and restart."
+                : "Not found. Reinstalling from the Releases page puts it back; if you built Taleglass yourself, place ffmpeg.exe and ffprobe.exe next to taleglass.exe and restart.");
+            last: true;
+            Icon {
+                data: AppState.ffmpeg-ok ? Icons.check : Icons.close;
+                tint: AppState.ffmpeg-ok ? Theme.ok : #FF9A8A;
+            }
+        }
+    }
+    Text {
+        text: "Fonts: Geist (SIL Open Font License). Icons: Lucide (ISC). Audio: FFmpeg (GPL).";
+        font-size: 12px;
+        color: Theme.ink-5;
+        wrap: word-wrap;
+    }
+}
+
+// ── Page ──────────────────────────────────────────────────────────
+
+export component SettingsView inherits HorizontalLayout {
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-bottom: 16px;
+    spacing: 16px;
+
+    // Section list
+    Rectangle {
+        width: 240px;
+        border-radius: 26px;
+        background: #12141C80;
+        border-width: 1px;
+        border-color: Theme.line;
+        VerticalLayout {
+            padding: 12px;
+            spacing: 2px;
+            alignment: start;
+            HorizontalLayout {
+                padding-left: 12px;
+                height: 52px;
+                Text {
+                    text: "Settings";
+                    font-size: 22px;
+                    font-weight: 600;
+                    letter-spacing: -0.4px;
+                    color: Theme.ink;
+                    vertical-alignment: center;
+                }
+            }
+            SectionItem {
+                index: 0;
+                icon: Icons.settings;
+                text: "General";
+            }
+            SectionItem {
+                index: 1;
+                icon: Icons.headphones;
+                text: "Playback";
+            }
+            SectionItem {
+                index: 2;
+                icon: Icons.library;
+                text: "Library";
+            }
+            SectionItem {
+                index: 3;
+                icon: Icons.user;
+                text: "Audible";
+            }
+            SectionItem {
+                index: 4;
+                icon: Icons.download;
+                text: "Downloads";
+            }
+            SectionItem {
+                index: 5;
+                icon: Icons.moon;
+                text: "Appearance";
+            }
+            SectionItem {
+                index: 6;
+                icon: Icons.chapters;
+                text: "Keyboard";
+            }
+            SectionItem {
+                index: 7;
+                icon: Icons.circle-check;
+                text: "About";
+            }
+        }
+    }
+
+    // Options
+    Flickable {
+        horizontal-stretch: 1;
+        min-height: 0px;
+        max-width: 100000px;
+        max-height: 100000px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 4px;
+            padding-right: 16px;
+            padding-left: 8px;
+            padding-bottom: 24px;
+            spacing: 18px;
+
+            if !AppState.ffmpeg-ok: Rectangle {
+                border-radius: 18px;
+                background: #C42B1C33;
+                border-width: 1px;
+                border-color: #C42B1C88;
+                HorizontalLayout {
+                    padding: 16px;
+                    Text {
+                        text: "FFmpeg wasn't found, so books can't be played yet. See Settings → About.";
+                        font-size: 13px;
+                        color: Theme.ink;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            if AppState.settings-section == 0: GeneralSection { }
+            if AppState.settings-section == 1: PlaybackSection { }
+            if AppState.settings-section == 2: LibrarySection { }
+            if AppState.settings-section == 3: AudibleSection { }
+            if AppState.settings-section == 4: DownloadsSection { }
+            if AppState.settings-section == 5: AppearanceSection { }
+            if AppState.settings-section == 6: ShortcutsSection { }
+            if AppState.settings-section == 7: AboutSection { }
         }
     }
 }

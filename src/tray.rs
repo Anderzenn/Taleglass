@@ -1,9 +1,8 @@
-//! Icon in the system tray (StatusNotifierItem, as used by KDE, Cinnamon, XFCE, Budgie and
-//! GNOME with the AppIndicator extension).
+//! Icon in the system tray. On Linux it's a StatusNotifierItem (KDE, Cinnamon, XFCE, Budgie and
+//! GNOME with the AppIndicator extension); on Windows the notification area; on macOS the menu bar.
 
 /// What the tray menu asks the app to do.
 #[derive(Clone, Copy, Debug)]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub enum TrayCommand {
     ToggleWindow,
     ShowWindow,
@@ -161,7 +160,118 @@ mod imp {
     }
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(any(windows, target_os = "macos"))]
+mod imp {
+    //! Windows notification area and the macOS menu bar, through the tray-icon crate.
+    use super::{TrayCommand, TrayState};
+    use std::sync::Arc;
+    use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
+    use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+
+    pub struct Tray {
+        icon: TrayIcon,
+        now: MenuItem,
+        play: MenuItem,
+        prev: MenuItem,
+        next: MenuItem,
+        window: MenuItem,
+        mini: MenuItem,
+        last: TrayState,
+    }
+
+    fn load_icon() -> Option<Icon> {
+        let img = image::load_from_memory(include_bytes!("../assets/taleglass.png")).ok()?.into_rgba8();
+        let size = if cfg!(target_os = "macos") { 44 } else { 32 };
+        let img = image::imageops::resize(&img, size, size, image::imageops::FilterType::Lanczos3);
+        Icon::from_rgba(img.into_raw(), size, size).ok()
+    }
+
+    impl Tray {
+        /// Must be called on the main thread once the event loop runs (macOS needs that).
+        pub fn start(send: impl Fn(TrayCommand) + Send + Sync + 'static) -> Option<Tray> {
+            let send: Arc<dyn Fn(TrayCommand) + Send + Sync> = Arc::new(send);
+            let now = MenuItem::new("Nothing playing", false, None);
+            let play = MenuItem::new("Play", false, None);
+            let prev = MenuItem::new("Previous chapter", false, None);
+            let next = MenuItem::new("Next chapter", false, None);
+            let window = MenuItem::new("Hide window", true, None);
+            let mini = MenuItem::new("Mini player", false, None);
+            let quit = MenuItem::new("Quit Taleglass", true, None);
+            let menu = Menu::new();
+            let sep = PredefinedMenuItem::separator();
+            let sep2 = PredefinedMenuItem::separator();
+            let sep3 = PredefinedMenuItem::separator();
+            if let Err(e) = menu.append_items(&[&now, &sep, &play, &prev, &next, &sep2, &window, &mini, &sep3, &quit]) {
+                log::info!("no system tray: {e}");
+                return None;
+            }
+
+            let ids: Vec<(MenuId, TrayCommand)> = vec![
+                (play.id().clone(), TrayCommand::TogglePlay),
+                (prev.id().clone(), TrayCommand::PrevChapter),
+                (next.id().clone(), TrayCommand::NextChapter),
+                (window.id().clone(), TrayCommand::ToggleWindow),
+                (mini.id().clone(), TrayCommand::MiniPlayer),
+                (quit.id().clone(), TrayCommand::Quit),
+            ];
+            let on_menu = send.clone();
+            MenuEvent::set_event_handler(Some(Arc::new(move |e: MenuEvent| {
+                if let Some((_, cmd)) = ids.iter().find(|(id, _)| *id == e.id) {
+                    on_menu(*cmd);
+                }
+            })));
+            // Clicking the icon itself brings the window back (the menu opens on right-click).
+            let on_click = send.clone();
+            TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| {
+                if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                    on_click(TrayCommand::ShowWindow);
+                }
+            }));
+
+            let mut builder = TrayIconBuilder::new()
+                .with_id("taleglass")
+                .with_menu(Box::new(menu))
+                .with_tooltip("Taleglass")
+                .with_menu_on_left_click(cfg!(target_os = "macos"));
+            if let Some(icon) = load_icon() {
+                builder = builder.with_icon(icon);
+            }
+            match builder.build() {
+                Ok(icon) => Some(Tray { icon, now, play, prev, next, window, mini, last: TrayState::default() }),
+                Err(e) => {
+                    log::info!("no system tray: {e}");
+                    None
+                }
+            }
+        }
+
+        pub fn set(&mut self, state: TrayState) {
+            if state == self.last {
+                return;
+            }
+            self.now.set_text(if state.has_book { state.title.as_str() } else { "Nothing playing" });
+            self.play.set_text(if state.playing { "Pause" } else { "Play" });
+            self.play.set_enabled(state.has_book);
+            self.prev.set_enabled(state.has_book);
+            self.next.set_enabled(state.has_book);
+            self.mini.set_enabled(state.has_book);
+            self.window.set_text(if state.window_visible { "Hide window" } else { "Show Taleglass" });
+            let tip = if state.has_book {
+                format!("{}: {}\n{}", if state.playing { "Playing" } else { "Paused" }, state.title, state.chapter)
+            } else {
+                "Taleglass".to_string()
+            };
+            let _ = self.icon.set_tooltip(Some(tip));
+            self.last = state;
+        }
+
+        pub fn stop(&self) {
+            let _ = self.icon.set_visible(false);
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
 mod imp {
     use super::{TrayCommand, TrayState};
 

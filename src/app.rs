@@ -23,10 +23,13 @@ use crate::tray::{Tray, TrayCommand, TrayState};
 use crate::util::{self, clock, length, parse_hex, speed_label};
 use crate::{
     AppState, BookItem, BookmarkItem, ChapterItem, Choice, CompactWindow, GroupItem, MainWindow, Marketplace,
-    NavCollection, Page,
+    NavCollection, Page, SmartCollection,
 };
 
+mod prefs;
+mod progress;
 mod store;
+mod updates;
 
 const SPEEDS: [f32; 5] = [0.8, 1.0, 1.25, 1.5, 2.0];
 const SLEEPS: [&str; 4] = ["Off", "15 min", "30 min", "End of chapter"];
@@ -63,6 +66,8 @@ enum Shelf {
     Author(String),
     Narrator(String),
     Search(String),
+    /// An automatic collection: "listening", "not-started", "finished" or "genre:<name>".
+    Smart(String),
 }
 
 enum Sleep {
@@ -109,6 +114,9 @@ pub struct App {
     pending_login: Option<auth::PendingLogin>,
     /// The sign-in window, while it's open.
     login_window: Option<Arc<std::sync::Mutex<std::process::Child>>>,
+    /// Profile folder of a browser used for signing in, removed when it closes.
+    login_profile: Option<PathBuf>,
+    login_browser_tried: bool,
     login_gen: u64,
     /// Signing in through the window rather than the browser.
     login_via_window: bool,
@@ -123,12 +131,24 @@ pub struct App {
     tray: Option<Tray>,
     main_visible: bool,
     compact_visible: bool,
+    /// When a position was last sent to Audible, and what was sent for each book.
+    last_push: Option<Instant>,
+    pushed: HashMap<String, i64>,
+    /// When the current book was loaded; tells apart positions picked up from Audible.
+    loaded_at: Instant,
+    /// When playback was last paused, for rewinding a little on resume.
+    paused_at: Option<Instant>,
+    /// When the current book had last been played before it was loaded.
+    prev_played: i64,
     store: store::Store,
+    updates: updates::Updates,
+    started_at: Instant,
 }
 
 impl App {
     pub fn install(main: MainWindow, compact: CompactWindow, paths: Paths, ffmpeg_ok: bool) -> Result<()> {
         let settings = Settings::load(&paths.settings_file());
+        util::set_activation_bytes(&settings.activation_bytes);
         let db = Db::open(&paths.database())?;
         let audible = auth::Credentials::load(&paths.audible_file());
         let player = Player::new(paths.tmp_dir(), &settings.output_device, settings.volume);
@@ -154,6 +174,8 @@ impl App {
             audible,
             pending_login: None,
             login_window: None,
+            login_profile: None,
+            login_browser_tried: false,
             login_gen: 0,
             login_via_window: false,
             syncing: false,
@@ -166,7 +188,14 @@ impl App {
             tray: None,
             main_visible: true,
             compact_visible: false,
+            last_push: None,
+            pushed: HashMap::new(),
+            loaded_at: Instant::now(),
+            paused_at: None,
+            prev_played: 0,
             store: store::Store::default(),
+            updates: updates::Updates::default(),
+            started_at: Instant::now(),
             ffmpeg_ok,
         };
         APP.with(|cell| *cell.borrow_mut() = Some(app));
@@ -181,10 +210,17 @@ impl App {
     fn start(&mut self) {
         wire(&self.main.global::<AppState>(), false);
         store::wire(&self.main.global::<AppState>());
+        prefs::wire(&self.main.global::<AppState>());
+        updates::wire(&self.main.global::<AppState>());
+        // Whatever an earlier update left behind.
+        let _ = std::fs::remove_dir_all(self.paths.cache_dir.join("update"));
         wire(&self.compact.global::<AppState>(), true);
 
-        self.tray = Tray::start(|cmd| post(move |a| a.tray_command(cmd)));
-        self.state().set_tray_available(self.tray.is_some());
+        // Windows and macOS get their tray icon once the event loop runs (see `attach_platform`).
+        if cfg!(target_os = "linux") {
+            self.tray = Tray::start(|cmd| post(move |a| a.tray_command(cmd)));
+        }
+        self.state().set_tray_available(self.tray.is_some() || cfg!(any(windows, target_os = "macos")));
 
         let st = self.state();
         st.set_marketplaces(model(
@@ -206,9 +242,16 @@ impl App {
             }
         }
         self.refresh_now_playing();
+        match self.settings.start_page {
+            1 => self.page = Page::Library,
+            2 if self.now.is_some() => self.page = Page::Player,
+            _ => {}
+        }
         self.refresh_page();
-        self.start_scan();
-        if self.audible.is_some() {
+        if self.settings.scan_on_start {
+            self.start_scan();
+        }
+        if self.audible.is_some() && self.settings.sync_on_start {
             self.start_sync(false);
         }
         self.update_tray();
@@ -300,7 +343,8 @@ impl App {
     }
 
     fn refresh_library_lists(&mut self) {
-        let mut recent = self.books.clone();
+        let mut recent: Vec<Book> =
+            self.books.iter().filter(|b| !(self.settings.hide_finished_home && b.finished)).cloned().collect();
         recent.sort_by(|a, b| b.added_at.cmp(&a.added_at).then(b.id.cmp(&a.id)));
         recent.truncate(12);
         let recent_items = self.items(&recent);
@@ -332,6 +376,8 @@ impl App {
             })
             .collect();
 
+        let smart = if self.settings.auto_collections { self.smart_collections() } else { Vec::new() };
+
         let used: u64 = self.books.iter().filter(|b| b.on_disk()).map(|b| b.size_bytes.max(0) as u64).sum();
         let probe_dir = if self.settings.download_dir.exists() {
             self.settings.download_dir.clone()
@@ -350,8 +396,49 @@ impl App {
         st.set_count_series(series_count as i32);
         st.set_count_downloaded(downloaded as i32);
         st.set_collections(model(collections));
+        st.set_smart_collections(model(smart));
         st.set_storage_label(format!("{:.1} / {:.0} GB", gib(used), gib(total)).into());
         st.set_storage_used(if total > 0 { used as f32 / total as f32 } else { 0.0 });
+    }
+
+    /// The automatic collections: listening state first, then the most common genres.
+    fn smart_collections(&self) -> Vec<SmartCollection> {
+        let count = |key: &str| self.books.iter().filter(|b| smart_matches(key, b)).count();
+        let mut out = Vec::new();
+        for (key, colour) in [("listening", "#FFB46B"), ("not-started", "#8FA8FF"), ("finished", "#6FD3B4")] {
+            let n = count(key);
+            if n > 0 {
+                out.push(SmartCollection {
+                    key: key.into(),
+                    name: smart_name(key).into(),
+                    colour: parse_hex(colour).unwrap_or_default(),
+                    count: n as i32,
+                });
+            }
+        }
+        let mut genres: HashMap<&str, usize> = HashMap::new();
+        for b in &self.books {
+            for g in b.genres.split(',').map(str::trim).filter(|g| !g.is_empty()) {
+                *genres.entry(g).or_default() += 1;
+            }
+        }
+        let mut genres: Vec<(&str, usize)> = genres.into_iter().filter(|(_, n)| *n >= 2).collect();
+        genres.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+        for (g, n) in genres.into_iter().take(8) {
+            let sw = art::swatch_for(g);
+            out.push(SmartCollection {
+                key: format!("genre:{g}").into(),
+                name: g.into(),
+                colour: slint::Color::from_rgb_u8(sw.glow.0, sw.glow.1, sw.glow.2),
+                count: n as i32,
+            });
+        }
+        out
+    }
+
+    fn open_smart(&mut self, key: &str) {
+        self.shelf = Shelf::Smart(key.to_string());
+        self.set_page(Page::Collection);
     }
 
     fn series_groups(&mut self, in_progress_only: bool) -> Vec<GroupItem> {
@@ -447,6 +534,7 @@ impl App {
             Shelf::Narrator(n) => {
                 self.books.iter().filter(|b| b.narrators.split(", ").any(|x| x == n)).cloned().collect()
             }
+            Shelf::Smart(key) => self.books.iter().filter(|b| smart_matches(key, b)).cloned().collect(),
             Shelf::Search(q) => {
                 let q = q.to_lowercase();
                 self.books
@@ -463,7 +551,7 @@ impl App {
         if matches!(self.shelf, Shelf::Series(_)) {
             books.sort_by(|a, b| scan::series_sort_key(&a.series_seq).total_cmp(&scan::series_sort_key(&b.series_seq)));
         } else {
-            books.sort_by_key(|b| sort_title(&b.title));
+            sort_books(&mut books, self.settings.library_sort);
         }
         let title = match &self.shelf {
             Shelf::All => "Library".to_string(),
@@ -473,6 +561,7 @@ impl App {
             }
             Shelf::Series(s) | Shelf::Author(s) | Shelf::Narrator(s) => s.clone(),
             Shelf::Search(q) => format!("Results for “{q}”"),
+            Shelf::Smart(key) => smart_name(key),
         };
         (title, books)
     }
@@ -535,8 +624,16 @@ impl App {
                 st.set_shelf_title(title.into());
                 st.set_shelf_subtitle(subtitle.into());
                 st.set_shelf(items);
-                if let Shelf::Collection(id) = self.shelf {
-                    st.set_active_collection(id as i32);
+                match &self.shelf {
+                    Shelf::Collection(id) => {
+                        st.set_active_collection(*id as i32);
+                        st.set_active_smart("".into());
+                    }
+                    Shelf::Smart(key) => {
+                        st.set_active_collection(-1);
+                        st.set_active_smart(key.clone().into());
+                    }
+                    _ => st.set_active_smart("".into()),
                 }
             }
             Page::Series | Page::Authors | Page::Narrators => {
@@ -739,12 +836,16 @@ impl App {
         st.set_download_dir(self.settings.download_dir.display().to_string().into());
         st.set_keep_original(self.settings.keep_original);
         st.set_close_to_tray(self.settings.close_to_tray);
+        self.refresh_opts();
     }
 
     // ── Now playing ──────────────────────────────────────────────────
 
     fn load_book(&mut self, id: i64, autoplay: bool) {
         self.save_progress();
+        if self.now.as_ref().is_some_and(|n| n.book_id != id) {
+            self.push_position(true);
+        }
         let Some(book) = self.book(id).cloned() else { return };
         if !book.on_disk() {
             if book.is_audible() {
@@ -768,7 +869,22 @@ impl App {
         if book.finished || pos >= book.duration_ms - 5_000 {
             pos = 0;
         }
-        let speed = if book.speed > 0.0 { book.speed } else { 1.0 };
+        // Coming back after a while: go back a little, as when resuming from pause.
+        let away = util::now_unix() - book.last_played;
+        if pos > 0 && book.last_played > 0 && away >= 60 {
+            pos = (pos - self.settings.rewind_on_resume_secs as i64 * 1000).max(0);
+        }
+        let never_played = book.position_ms == 0 && book.last_played == 0 && !book.finished;
+        let speed = if never_played {
+            self.settings.default_speed
+        } else if book.speed > 0.0 {
+            book.speed
+        } else {
+            1.0
+        };
+        self.prev_played = book.last_played;
+        self.loaded_at = Instant::now();
+        self.paused_at = None;
         self.player.load(source, pos, speed);
         if autoplay {
             self.player.play();
@@ -798,6 +914,7 @@ impl App {
         self.refresh_now_playing();
         self.refresh_library_lists();
         self.request_wave();
+        self.pull_position_for_current();
     }
 
     fn play_book(&mut self, id: i64) {
@@ -991,6 +1108,7 @@ impl App {
             st.set_chapter_progress(ch_progress);
             st.set_book_progress(if dur > 0 { (pos as f32 / dur as f32).clamp(0.0, 1.0) } else { 0.0 });
             st.set_book_left(format!("{} left in book", length(left)).into());
+            st.set_book_remaining(format!("−{}", clock(left)).into());
         }
         if changed {
             self.refresh_now_playing();
@@ -1001,6 +1119,7 @@ impl App {
 
     pub fn tick(&mut self) {
         self.update_tray();
+        self.tick_updates();
         if let Some(t) = self.toast_until {
             if Instant::now() >= t {
                 self.toast_until = None;
@@ -1027,7 +1146,7 @@ impl App {
                     self.set_sleep(0);
                     self.save_progress();
                     self.toast("Sleep timer: paused.");
-                } else if left < Duration::from_secs(10) {
+                } else if left < Duration::from_secs(10) && self.settings.sleep_fade {
                     self.player.set_volume(self.settings.volume * left.as_secs_f32() / 10.0);
                 }
                 if self.player.is_playing() {
@@ -1065,8 +1184,15 @@ impl App {
                 let _ = self.db.save_progress(id, 0, speed, true);
                 self.player.seek(0);
                 self.set_sleep(0);
-                self.toast(&format!("Finished “{title}”."));
                 self.refresh_library_lists();
+                match self.next_in_series(id).filter(|_| self.settings.continue_series) {
+                    Some(next) => {
+                        let next_title = self.book(next).map(|b| b.title.clone()).unwrap_or_default();
+                        self.toast(&format!("Finished “{title}”. Starting “{next_title}”."));
+                        self.load_book(next, true);
+                    }
+                    None => self.toast(&format!("Finished “{title}”.")),
+                }
             }
         }
 
@@ -1082,6 +1208,21 @@ impl App {
         }
     }
 
+    /// The next unfinished book in the same series, if it can be played now.
+    fn next_in_series(&self, id: i64) -> Option<i64> {
+        let b = self.book(id)?;
+        if b.series.is_empty() {
+            return None;
+        }
+        let seq = |s: &str| s.trim().parse::<f32>().unwrap_or(f32::MAX);
+        let here = seq(&b.series_seq);
+        self.books
+            .iter()
+            .filter(|o| o.id != id && o.series == b.series && !o.finished && o.on_disk() && seq(&o.series_seq) > here)
+            .min_by(|x, y| seq(&x.series_seq).total_cmp(&seq(&y.series_seq)))
+            .map(|o| o.id)
+    }
+
     fn save_progress(&mut self) {
         self.last_saved = Instant::now();
         let Some(id) = self.now.as_ref().map(|n| n.book_id) else { return };
@@ -1094,7 +1235,9 @@ impl App {
         if let Some(b) = self.book_mut(id) {
             b.position_ms = pos;
             b.speed = speed;
+            b.last_played = util::now_unix();
         }
+        self.push_position(false);
     }
 
     fn toggle_play(&mut self) {
@@ -1109,10 +1252,18 @@ impl App {
         }
         if self.player.is_playing() {
             self.player.pause();
+            self.paused_at = Some(Instant::now());
             self.save_progress();
+            self.push_position(true);
         } else {
             self.state().set_player_error("".into());
             self.player.set_volume(self.settings.volume);
+            let rewind = self.settings.rewind_on_resume_secs as i64 * 1000;
+            if rewind > 0 && self.paused_at.is_some_and(|t| t.elapsed() >= Duration::from_secs(60)) {
+                let pos = self.player.position_ms();
+                self.player.seek((pos - rewind).max(0));
+            }
+            self.paused_at = None;
             self.player.play();
         }
         self.last_media_update = Instant::now() - Duration::from_secs(5);
@@ -1128,7 +1279,9 @@ impl App {
         self.save_progress();
     }
 
-    fn skip(&mut self, secs: i32) {
+    /// A skip button or arrow key: `dir` < 0 goes back, otherwise forward, by the amounts in Settings.
+    fn skip(&mut self, dir: i32) {
+        let secs = self.skip_secs(dir);
         let pos = self.player.position_ms();
         self.seek_to(pos + secs as i64 * 1000);
     }
@@ -1438,8 +1591,10 @@ impl App {
         let pending = auth::start_login(code);
         self.close_login_window();
         self.state().set_audible_status("".into());
-        // Sign in inside our own window when the helper is installed; else in the browser.
-        if !self.open_login_window(&pending.url) {
+        // Sign in inside our own window when the helper works; else in a browser window we can
+        // watch; and only as a last resort in the default browser, with the address pasted back.
+        self.login_browser_tried = false;
+        if !self.open_login_window(&pending.url) && !self.open_browser_login(&pending.url) {
             open_in_browser(&pending.url);
         }
         self.pending_login = Some(pending);
@@ -1449,11 +1604,14 @@ impl App {
     /// Start the sign-in window. Returns false when it isn't available.
     fn open_login_window(&mut self, url: &str) -> bool {
         let Some(helper) = login_helper() else { return false };
+        let data = self.paths.cache_dir.join("signin-window");
+        let _ = std::fs::remove_dir_all(&data);
         let child = std::process::Command::new(&helper)
             .arg(url)
+            .arg(&data)
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped())
             .spawn();
         let child = match child {
             Ok(c) => Arc::new(std::sync::Mutex::new(c)),
@@ -1465,6 +1623,7 @@ impl App {
         self.login_gen += 1;
         let generation = self.login_gen;
         self.login_window = Some(child.clone());
+        self.login_profile = Some(data);
         self.login_via_window = true;
         thread::spawn(move || {
             // Poll rather than wait, so Cancel can kill the window meanwhile.
@@ -1477,22 +1636,29 @@ impl App {
                 thread::sleep(Duration::from_millis(200));
             };
             let mut out = String::new();
+            let mut err = String::new();
             if let Ok(mut c) = child.lock() {
+                use std::io::Read;
                 if let Some(mut so) = c.stdout.take() {
-                    use std::io::Read;
                     let _ = so.read_to_string(&mut out);
                 }
+                if let Some(mut se) = c.stderr.take() {
+                    let _ = se.read_to_string(&mut err);
+                }
             }
-            post(move |a| a.login_window_closed(generation, status, out.trim().to_string()));
+            post(move |a| a.login_window_closed(generation, status, out.trim().to_string(), err.trim().to_string()));
         });
         true
     }
 
-    fn login_window_closed(&mut self, generation: u64, status: Option<i32>, url: String) {
+    fn login_window_closed(&mut self, generation: u64, status: Option<i32>, url: String, err: String) {
         if generation != self.login_gen || self.login_window.is_none() {
             return; // cancelled, or replaced by a newer sign-in
         }
         self.login_window = None;
+        if let Some(p) = self.login_profile.take() {
+            let _ = std::fs::remove_dir_all(p);
+        }
         match status {
             Some(0) if !url.is_empty() => self.audible_finish_login(&url),
             Some(2) => {
@@ -1501,14 +1667,28 @@ impl App {
                 self.state().set_audible_status("Sign-in window closed before finishing.".into());
             }
             _ => {
-                // The window couldn't run (no WebKitGTK, for instance): carry on in the browser.
+                // The window couldn't run (no WebKitGTK or WebView2, for instance). Try a browser
+                // window we can watch, then the default browser.
+                log::warn!("sign-in window failed ({status:?}): {err}");
                 self.login_via_window = false;
-                if let Some(p) = &self.pending_login {
-                    open_in_browser(&p.url);
+                let url = self.pending_login.as_ref().map(|p| p.url.clone()).unwrap_or_default();
+                if url.is_empty() {
+                    return;
                 }
-                self.state().set_audible_status(
-                    "The sign-in window couldn't open, so Amazon's page opened in your browser instead.".into(),
-                );
+                if self.open_browser_login(&url) {
+                    self.state().set_audible_status("".into());
+                } else {
+                    open_in_browser(&url);
+                    let why = err.lines().last().unwrap_or("").trim();
+                    self.state().set_audible_status(
+                        if why.is_empty() {
+                            "The sign-in window couldn't open, so Amazon's page opened in your browser instead.".to_string()
+                        } else {
+                            format!("The sign-in window couldn't open ({why}), so Amazon's page opened in your browser instead.")
+                        }
+                        .into(),
+                    );
+                }
             }
         }
         self.refresh_settings();
@@ -1519,8 +1699,70 @@ impl App {
         if let Some(c) = self.login_window.take() {
             if let Ok(mut c) = c.lock() {
                 let _ = c.kill();
+                let _ = c.wait();
             }
         }
+        if let Some(p) = self.login_profile.take() {
+            let _ = std::fs::remove_dir_all(p);
+        }
+    }
+
+    /// Sign in through an installed Chromium-based browser, watched over its debugging port.
+    /// Returns false when there's no such browser (or it was already tried).
+    fn open_browser_login(&mut self, url: &str) -> bool {
+        if self.login_browser_tried {
+            return false;
+        }
+        self.login_browser_tried = true;
+        let Some(browser) = audible::browser_login::find_browser() else { return false };
+        let profile = self.paths.cache_dir.join("signin-browser");
+        let session = match audible::browser_login::open(&browser, url, &profile) {
+            Ok(s) => s,
+            Err(e) => {
+                log::warn!("couldn't start {}: {e}", browser.display());
+                return false;
+            }
+        };
+        log::info!("signing in through {}", browser.display());
+        let port = session.port;
+        let child = Arc::new(std::sync::Mutex::new(session.child));
+        self.login_gen += 1;
+        let generation = self.login_gen;
+        self.login_window = Some(child.clone());
+        self.login_profile = Some(profile.clone());
+        self.login_via_window = true;
+        thread::spawn(move || {
+            let started = Instant::now();
+            let mut answered = false;
+            let (status, found) = loop {
+                thread::sleep(Duration::from_millis(300));
+                match child.lock().map(|mut c| c.try_wait()) {
+                    Ok(Ok(None)) => {}
+                    // Closed by the person, or killed by Cancel.
+                    _ => break (if answered { Some(2) } else { Some(1) }, String::new()),
+                }
+                match audible::browser_login::pages(port) {
+                    Some(pages) => {
+                        answered = true;
+                        if let Some(u) = pages.iter().find(|u| audible::browser_login::is_landing(u)) {
+                            break (Some(0), u.clone());
+                        }
+                        // The app window was closed but the browser kept running in the background.
+                        if pages.is_empty() && started.elapsed() > Duration::from_secs(5) {
+                            break (Some(2), String::new());
+                        }
+                    }
+                    None if !answered && started.elapsed() > Duration::from_secs(20) => break (Some(1), String::new()),
+                    None => {}
+                }
+            };
+            if let Ok(mut c) = child.lock() {
+                audible::browser_login::close(&mut c, &profile);
+            }
+            let err = if status == Some(1) { "the browser didn't respond".to_string() } else { String::new() };
+            post(move |a| a.login_window_closed(generation, status, found, err));
+        });
+        true
     }
 
     /// Switch from the sign-in window to the browser, pasting the address back by hand.
@@ -1609,14 +1851,19 @@ impl App {
         self.refresh_settings();
         let db_path = self.paths.database();
         let covers = self.paths.covers_dir();
+        let positions = self.settings.sync_progress;
+        // The first sync brings in the whole library; only later ones count as new purchases.
+        let first_sync = !self.books.iter().any(|b| b.is_audible());
         thread::spawn(move || {
-            let result = sync_library(creds, &db_path, &covers);
+            let result = sync_library(creds, &db_path, &covers, positions);
             post(move |a| {
                 a.syncing = false;
                 match result {
-                    Ok((added, total)) => {
+                    Ok(done) => {
+                        let added = done.added.len();
                         a.state().set_audible_status(
-                            format!("{total} titles in your Audible library. {added} new since the last sync.").into(),
+                            format!("{} titles in your Audible library. {added} new since the last sync.", done.total)
+                                .into(),
                         );
                         a.reload_books();
                         a.store_update_rows(None);
@@ -1626,6 +1873,17 @@ impl App {
                                 "{added} new {} from Audible.",
                                 if added == 1 { "book" } else { "books" }
                             ));
+                        }
+                        if a.settings.auto_download && !first_sync {
+                            let ids: Vec<i64> = a
+                                .books
+                                .iter()
+                                .filter(|b| b.asin.as_ref().is_some_and(|x| done.added.contains(x)) && !b.on_disk())
+                                .map(|b| b.id)
+                                .collect();
+                            for id in ids {
+                                a.start_download(id);
+                            }
                         }
                     }
                     Err(e) => {
@@ -1665,6 +1923,7 @@ impl App {
             dest_dir: self.settings.download_dir.clone(),
             tmp_dir: self.paths.tmp_dir(),
             keep_original: self.settings.keep_original,
+            layout: download::Layout::from_index(self.settings.file_layout),
         };
         let cancel = Arc::new(AtomicBool::new(false));
         self.downloads.insert(id, Dl { progress: 0.0, label: "Getting ready…".into(), cancel: cancel.clone() });
@@ -1723,6 +1982,9 @@ impl App {
                     }
                     if let Err(e) = self.db.save_book(&b) {
                         log::error!("saving download: {e:#}");
+                    }
+                    if let (Some(asin), false) = (&b.asin, done.acr.is_empty()) {
+                        let _ = self.db.set_acr(asin, &done.acr);
                     }
                     let chapters = if done.chapters.is_empty() {
                         b.path
@@ -1807,9 +2069,27 @@ impl App {
         }
     }
 
-    /// Hook up media keys and the desktop's media controls. Called once the window is shown,
-    /// because Windows ties them to the window.
-    pub fn attach_media_keys(&mut self) {
+    /// Whether to start without showing the window.
+    pub fn start_hidden(&self) -> bool {
+        let tray_possible = self.tray.is_some() || cfg!(any(windows, target_os = "macos"));
+        self.settings.start_hidden && tray_possible
+    }
+
+    /// Things that need the event loop running (and on Windows, the window): the tray icon on
+    /// Windows and macOS, media keys and the desktop's media controls.
+    pub fn attach_platform(&mut self) {
+        if self.state().get_custom_chrome() {
+            util::round_corners(self.main.window());
+        }
+        if self.tray.is_none() && cfg!(any(windows, target_os = "macos")) {
+            self.tray = Tray::start(|cmd| post(move |a| a.tray_command(cmd)));
+            self.state().set_tray_available(self.tray.is_some());
+            if self.tray.is_none() && !self.main_visible {
+                // Started hidden but there's nowhere to come back from: show the window after all.
+                self.show_main();
+            }
+            self.update_tray();
+        }
         if self.media.is_some() {
             return;
         }
@@ -1898,6 +2178,7 @@ impl App {
         }
         self.refresh_now_playing();
         let _ = self.compact.show();
+        util::round_corners(self.compact.window());
         let _ = self.main.hide();
         self.compact_visible = true;
         self.main_visible = false;
@@ -1945,10 +2226,23 @@ impl App {
         }
         let _ = self.main.show();
         self.main_visible = true;
+        if self.state().get_custom_chrome() {
+            util::round_corners(self.main.window());
+        }
         self.main.window().with_winit_window(|w: &winit::window::Window| {
             w.set_minimized(false);
             w.focus_window();
         });
+        if self.media.is_none() {
+            // Started hidden: on Windows, media keys need the window, which exists only now.
+            self.attach_platform();
+        }
+        self.update_tray();
+    }
+
+    /// Taleglass started in the tray, without showing the window.
+    pub fn note_hidden_start(&mut self) {
+        self.main_visible = false;
         self.update_tray();
     }
 
@@ -2006,12 +2300,14 @@ impl App {
         }
         self.save_progress();
         self.player.pause();
+        self.push_position_now();
         if let Some(m) = &mut self.media {
             m.clear();
         }
         for d in self.downloads.values() {
             d.cancel.store(true, Ordering::SeqCst);
         }
+        self.finish_update();
     }
 
     fn quit(&mut self) {
@@ -2028,11 +2324,17 @@ enum WindowOp {
 }
 
 /// Read the Audible library and merge it into the database. Runs off the UI thread.
-fn sync_library(creds: auth::Credentials, db_path: &Path, covers: &Path) -> Result<(usize, usize)> {
+struct Synced {
+    /// ASINs that weren't in the library before.
+    added: Vec<String>,
+    total: usize,
+}
+
+fn sync_library(creds: auth::Credentials, db_path: &Path, covers: &Path, positions: bool) -> Result<Synced> {
     let api = Api::new(creds);
     let remote = api.library()?;
     let db = Db::open(db_path)?;
-    let mut added = 0;
+    let mut added = Vec::new();
     for r in &remote {
         let existing = db.book_by_asin(&r.asin)?;
         let is_new = existing.is_none();
@@ -2073,10 +2375,17 @@ fn sync_library(creds: auth::Credentials, db_path: &Path, covers: &Path) -> Resu
         }
         db.save_book(&b)?;
         if is_new {
-            added += 1;
+            added.push(r.asin.clone());
         }
     }
-    Ok((added, remote.len()))
+    if positions {
+        match progress::pull_positions(&api, &db) {
+            Ok(n) if n > 0 => log::info!("picked up {n} listening positions from Audible"),
+            Ok(_) => {}
+            Err(e) => log::info!("couldn't read listening positions from Audible: {e:#}"),
+        }
+    }
+    Ok(Synced { added, total: remote.len() })
 }
 
 fn wire(st: &AppState, compact: bool) {
@@ -2121,6 +2430,9 @@ fn wire(st: &AppState, compact: bool) {
     });
     st.on_open_group(|k| {
         with_app(|a| a.open_group(&k));
+    });
+    st.on_open_smart(|k| {
+        with_app(|a| a.open_smart(&k));
     });
     st.on_open_collection(|id| {
         with_app(|a| a.open_collection(id as i64));
@@ -2335,6 +2647,50 @@ fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
 
 fn gib(bytes: u64) -> f64 {
     bytes as f64 / (1024.0 * 1024.0 * 1024.0)
+}
+
+fn smart_matches(key: &str, b: &Book) -> bool {
+    match key {
+        "listening" => !b.finished && b.position_ms > 0,
+        "not-started" => !b.finished && b.position_ms == 0,
+        "finished" => b.finished,
+        _ => key
+            .strip_prefix("genre:")
+            .is_some_and(|g| b.genres.split(',').map(str::trim).any(|x| x.eq_ignore_ascii_case(g))),
+    }
+}
+
+fn smart_name(key: &str) -> String {
+    match key {
+        "listening" => "In progress".into(),
+        "not-started" => "Not started".into(),
+        "finished" => "Finished".into(),
+        _ => key.strip_prefix("genre:").unwrap_or(key).to_string(),
+    }
+}
+
+/// Sort a list of books the way Settings says: 0 recently played, 1 recently added, 2 title,
+/// 3 author (then series order), 4 length.
+fn sort_books(books: &mut [Book], order: i32) {
+    match order {
+        0 => books.sort_by(|a, b| {
+            b.last_played
+                .cmp(&a.last_played)
+                .then(b.added_at.cmp(&a.added_at))
+                .then(sort_title(&a.title).cmp(&sort_title(&b.title)))
+        }),
+        1 => books.sort_by(|a, b| b.added_at.cmp(&a.added_at).then(b.id.cmp(&a.id))),
+        3 => books.sort_by(|a, b| {
+            sort_title(a.first_author())
+                .cmp(&sort_title(b.first_author()))
+                .then(a.series.cmp(&b.series))
+                .then(scan::series_sort_key(&a.series_seq).total_cmp(&scan::series_sort_key(&b.series_seq)))
+                .then(sort_title(&a.title).cmp(&sort_title(&b.title)))
+        }),
+        4 => books
+            .sort_by(|a, b| a.duration_ms.cmp(&b.duration_ms).then(sort_title(&a.title).cmp(&sort_title(&b.title)))),
+        _ => books.sort_by_key(|b| sort_title(&b.title)),
+    }
 }
 
 fn series_label(b: &Book) -> String {

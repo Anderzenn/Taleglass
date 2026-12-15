@@ -148,6 +148,10 @@ CREATE TABLE IF NOT EXISTS collections (
     colour TEXT NOT NULL,
     created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS audible_refs (
+    asin TEXT PRIMARY KEY,
+    acr TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS collection_books (
     collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
     book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
@@ -299,6 +303,28 @@ impl Db {
         self.conn.execute(
             "UPDATE books SET position_ms=?1, speed=?2, finished=?3, last_played=?4 WHERE id=?5",
             params![position_ms, speed as f64, finished as i64, now_unix(), id],
+        )?;
+        Ok(())
+    }
+
+    /// The content reference saved for an Audible book (see `Api::set_last_position`).
+    pub fn acr(&self, asin: &str) -> Result<Option<String>> {
+        Ok(self.conn.query_row("SELECT acr FROM audible_refs WHERE asin = ?1", [asin], |r| r.get(0)).optional()?)
+    }
+
+    pub fn set_acr(&self, asin: &str, acr: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO audible_refs (asin, acr) VALUES (?1, ?2) ON CONFLICT(asin) DO UPDATE SET acr = excluded.acr",
+            params![asin, acr],
+        )?;
+        Ok(())
+    }
+
+    /// Set a position that was saved elsewhere at `updated` (Unix time).
+    pub fn save_progress_at(&self, id: i64, position_ms: i64, updated: i64) -> Result<()> {
+        self.conn.execute(
+            "UPDATE books SET position_ms=?1, last_played=?2 WHERE id=?3",
+            params![position_ms, updated, id],
         )?;
         Ok(())
     }

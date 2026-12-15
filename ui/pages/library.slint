@@ -132,57 +132,80 @@ export component Sidebar inherits Glass {
             }
         }
 
-        Rectangle {
-            height: 52px;
-            Eyebrow {
-                x: 12px;
-                y: parent.height - self.height - 10px;
-                text: "COLLECTIONS";
-                font-size: 11px;
-            }
-        }
-        for c in AppState.collections: NavItem {
-            has-swatch: true;
-            swatch: c.colour;
-            text: c.name;
-            light: true;
-            count: "\{c.count}";
-            current: AppState.page == Page.collection && AppState.active-collection == c.id;
-            clicked => {
-                AppState.open-collection(c.id);
-            }
-        }
-        if !adding: NavItem {
-            icon: Icons.plus;
-            text: "New collection";
-            light: true;
-            ink: self.current ? Theme.ink : Theme.muted;
-            clicked => {
-                adding = true;
-            }
-        }
-        if adding: VerticalLayout {
-            padding-left: 4px;
-            padding-right: 4px;
-            name := Field {
-                placeholder: "Name, then Enter";
-                height: 40px;
-                accepted(t) => {
-                    if (t != "") {
-                        AppState.new-collection(t);
+        // Collections scroll on their own when there are many.
+        Flickable {
+            vertical-stretch: 1;
+            min-height: 0px;
+            max-height: 100000px;
+            VerticalLayout {
+                alignment: start;
+                spacing: 4px;
+                if AppState.smart-collections.length > 0: Rectangle {
+                    height: 44px;
+                    Eyebrow {
+                        x: 12px;
+                        y: parent.height - self.height - 10px;
+                        text: "SORTED FOR YOU";
+                        font-size: 11px;
                     }
-                    adding = false;
                 }
-                init => {
-                    // Put the cursor in the field straight away.
-                    self.text = "";
+                for c in AppState.smart-collections: NavItem {
+                    has-swatch: true;
+                    swatch: c.colour;
+                    text: c.name;
+                    light: true;
+                    count: "\{c.count}";
+                    current: AppState.page == Page.collection && AppState.active-smart == c.key;
+                    clicked => {
+                        AppState.open-smart(c.key);
+                    }
+                }
+                Rectangle {
+                    height: 44px;
+                    Eyebrow {
+                        x: 12px;
+                        y: parent.height - self.height - 10px;
+                        text: "COLLECTIONS";
+                        font-size: 11px;
+                    }
+                }
+                for c in AppState.collections: NavItem {
+                    has-swatch: true;
+                    swatch: c.colour;
+                    text: c.name;
+                    light: true;
+                    count: "\{c.count}";
+                    current: AppState.page == Page.collection && AppState.active-smart == "" && AppState.active-collection == c.id;
+                    clicked => {
+                        AppState.open-collection(c.id);
+                    }
+                }
+                if !adding: NavItem {
+                    icon: Icons.plus;
+                    text: "New collection";
+                    light: true;
+                    ink: self.current ? Theme.ink : Theme.muted;
+                    clicked => {
+                        adding = true;
+                    }
+                }
+                if adding: VerticalLayout {
+                    padding-left: 4px;
+                    padding-right: 4px;
+                    name := Field {
+                        placeholder: "Name, then Enter";
+                        height: 40px;
+                        accepted(t) => {
+                            if (t != "") {
+                                AppState.new-collection(t);
+                            }
+                            adding = false;
+                        }
+                    }
                 }
             }
         }
 
-        Rectangle {
-            vertical-stretch: 1;
-        }
 
         VerticalLayout {
             vertical-stretch: 0;
@@ -725,6 +748,92 @@ export component HomeView inherits Flickable {
     }
 }
 
+// "Sort: Title ▾", with a menu of the orders.
+component SortPicker inherits Rectangle {
+    private property <[string]> names: ["Recently played", "Recently added", "Title", "Author", "Length"];
+    height: Theme.h-sm;
+    width: row.preferred-width;
+    border-radius: self.height / 2;
+    background: ta.has-hover ? #FFFFFF1A : #FFFFFF0D;
+    border-width: 1px;
+    border-color: #FFFFFF1A;
+    animate background { duration: 120ms; }
+    row := HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 10px;
+        spacing: 6px;
+        Text {
+            text: "Sort: " + root.names[AppState.opts.library-sort];
+            font-size: 13px;
+            color: Theme.ink-2;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                data: Icons.chevron-down;
+                size: 14px;
+                tint: Theme.ink-4;
+            }
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            menu.show();
+        }
+    }
+    menu := PopupWindow {
+        x: root.width - 200px;
+        y: root.height + 6px;
+        width: 200px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            border-radius: 16px;
+            background: #1A1C24F5;
+            border-width: 1px;
+            border-color: Theme.line-strong;
+            drop-shadow-blur: 30px;
+            drop-shadow-color: #00000099;
+            VerticalLayout {
+                padding: 6px;
+                for n[i] in root.names: Rectangle {
+                    height: 36px;
+                    border-radius: 10px;
+                    background: item-ta.has-hover ? #FFFFFF14 : transparent;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        Text {
+                            text: n;
+                            font-size: 13px;
+                            color: AppState.opts.library-sort == i ? Theme.accent : Theme.ink-2;
+                            font-weight: AppState.opts.library-sort == i ? 600 : 400;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        if AppState.opts.library-sort == i: VerticalLayout {
+                            alignment: center;
+                            Icon {
+                                data: Icons.check;
+                                size: 15px;
+                                tint: Theme.accent;
+                            }
+                        }
+                    }
+                    item-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            AppState.set-choice("library-sort", i);
+                            menu.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 export component ShelfView inherits Flickable {
     // Fill the space the window gives, whatever the content's own height.
     min-height: 0px;
@@ -753,7 +862,11 @@ export component ShelfView inherits Flickable {
                     color: Theme.ink-5;
                 }
             }
-            if AppState.page == Page.collection: Btn {
+            if AppState.page != Page.search: VerticalLayout {
+                alignment: center;
+                SortPicker { }
+            }
+            if AppState.page == Page.collection && AppState.active-smart == "": Btn {
                 text: "Delete collection";
                 icon: Icons.trash;
                 h: Theme.h-sm;
@@ -808,164 +921,295 @@ export component GroupsView inherits Flickable {
 }
 
 // The player bar along the bottom of the library screens.
+// The bar along the bottom: what's playing on the left, the transport and
+// progress in the middle, and the quieter tools grouped on the right.
 export component MiniPlayer inherits Rectangle {
     in property <length> available-width;
     callback show-outputs(length, length);
     private property <bool> roomy: Metrics.window-width > 1100px;
-    height: 76px;
-    border-radius: 22px;
+    private property <bool> narrow: Metrics.window-width < 900px;
+    height: 84px;
+    border-radius: 24px;
     background: Theme.glass-bar;
     border-width: 1px;
     border-color: Theme.line-strong;
     drop-shadow-blur: 50px;
     drop-shadow-offset-y: 20px;
     drop-shadow-color: #000000B3;
-    HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
-        spacing: 20px;
+
+    // A hairline of book progress along the top edge.
+    Rectangle {
+        x: 24px;
+        y: 0px;
+        width: parent.width - 48px;
+        height: 2px;
+        background: #FFFFFF0A;
         Rectangle {
-            width: roomy ? 280px : 220px;
+            x: 0px;
+            width: parent.width * AppState.book-progress;
+            height: parent.height;
+            background: @linear-gradient(90deg, Theme.accent.transparentize(70%) 0%, Theme.accent 100%);
+            animate width { duration: 400ms; easing: ease-out; }
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 18px;
+
+        // Now playing
+        info := Rectangle {
+            width: roomy ? 300px : narrow ? 180px : 230px;
             HorizontalLayout {
                 spacing: 12px;
-                Rectangle {
-                    width: 52px;
-                    height: 52px;
-                    border-radius: 10px;
-                    background: AppState.current.tint;
-                    Cover {
-                        width: parent.width;
-                        height: parent.height;
-                        border-radius: 10px;
-                        book: AppState.current;
-                        show-title: false;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 56px;
+                        height: 56px;
+                        border-radius: 12px;
+                        background: AppState.current.tint;
+                        drop-shadow-blur: 16px;
+                        drop-shadow-offset-y: 6px;
+                        drop-shadow-color: #00000080;
+                        Cover {
+                            width: parent.width;
+                            height: parent.height;
+                            border-radius: 12px;
+                            book: AppState.current;
+                            show-title: false;
+                        }
                     }
                 }
                 VerticalLayout {
                     alignment: center;
-                    spacing: 4px;
+                    spacing: 3px;
                     Text {
                         text: AppState.current.title;
                         font-size: 14px;
-                        font-weight: 500;
-                        color: Theme.ink;
+                        font-weight: 600;
+                        color: info-ta.has-hover ? Theme.accent : Theme.ink;
+                        overflow: elide;
+                        animate color { duration: 150ms; }
+                    }
+                    Text {
+                        text: AppState.current.author;
+                        font-size: 12px;
+                        color: Theme.ink-4;
                         overflow: elide;
                     }
                     Text {
                         text: AppState.chapter-short;
-                        font-size: 12px;
+                        font-size: 11px;
                         color: Theme.ink-5;
                         overflow: elide;
                     }
                 }
             }
-            TouchArea {
+            info-ta := TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
                     AppState.navigate(Page.player);
                 }
             }
         }
+
+        // Transport and progress, centred
         HorizontalLayout {
             horizontal-stretch: 1;
-            spacing: 6px;
-            padding-top: 16px;
-            padding-bottom: 16px;
-            IconBtn {
-                icon: Icons.back;
-                icon-size: 24px;
-                weight: 1.6;
-                badge: "15";
-                label: "Back 15 seconds";
-                clicked => {
-                    AppState.skip(-15);
-                }
-            }
-            IconBtn {
-                kind: "primary";
-                icon: AppState.playing ? Icons.pause : Icons.play;
-                icon-filled: true;
-                label: AppState.playing ? "Pause" : "Play";
-                clicked => {
-                    AppState.toggle-play();
-                }
-            }
-            IconBtn {
-                icon: Icons.forward;
-                icon-size: 24px;
-                weight: 1.6;
-                badge: "30";
-                label: "Forward 30 seconds";
-                clicked => {
-                    AppState.skip(30);
-                }
-            }
-            Text {
-                text: AppState.elapsed;
-                font-family: Theme.mono;
-                font-size: 12px;
-                color: Theme.ink-5;
-                vertical-alignment: center;
-                min-width: 52px;
-                horizontal-alignment: right;
-            }
-            Scrubber {
-                horizontal-stretch: 1;
-                min-width: 80px;
-                value: AppState.chapter-progress;
-                seek(v) => {
-                    AppState.seek-chapter(v);
-                }
-            }
-            Text {
-                text: AppState.remaining;
-                font-family: Theme.mono;
-                font-size: 12px;
-                color: Theme.ink-5;
-                vertical-alignment: center;
-                min-width: 52px;
-            }
-        }
-        HorizontalLayout {
-            horizontal-stretch: 0;
-            spacing: 4px;
-            padding-top: 16px;
-            padding-bottom: 16px;
+            alignment: center;
             VerticalLayout {
                 alignment: center;
-                Btn {
-                    text: AppState.speed-label;
-                    kind: "glass";
-                    h: Theme.h-sm;
-                    mono: true;
-                    text-size: 12px;
-                    min-width: 64px;
-                    max-width: 76px;
-                    clicked => {
-                        AppState.cycle-speed();
+                spacing: 2px;
+                max-width: 640px;
+                min-width: 240px;
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    if !narrow: VerticalLayout {
+                        alignment: center;
+                        IconBtn {
+                            icon: Icons.skip-back;
+                            h: Theme.h-sm;
+                            icon-size: 16px;
+                            label: "Previous chapter";
+                            clicked => {
+                                AppState.prev-chapter();
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconBtn {
+                            icon: Icons.back;
+                            icon-size: 22px;
+                            weight: 1.6;
+                            badge: AppState.skip-back-label;
+                            label: "Back " + AppState.skip-back-label + " seconds";
+                            clicked => {
+                                AppState.skip(-1);
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconBtn {
+                            kind: "primary";
+                            h: 42px;
+                            icon-size: 18px;
+                            icon: AppState.playing ? Icons.pause : Icons.play;
+                            icon-filled: true;
+                            label: AppState.playing ? "Pause" : "Play";
+                            clicked => {
+                                AppState.toggle-play();
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconBtn {
+                            icon: Icons.forward;
+                            icon-size: 22px;
+                            weight: 1.6;
+                            badge: AppState.skip-forward-label;
+                            label: "Forward " + AppState.skip-forward-label + " seconds";
+                            clicked => {
+                                AppState.skip(1);
+                            }
+                        }
+                    }
+                    if !narrow: VerticalLayout {
+                        alignment: center;
+                        IconBtn {
+                            icon: Icons.skip-forward;
+                            h: Theme.h-sm;
+                            icon-size: 16px;
+                            label: "Next chapter";
+                            clicked => {
+                                AppState.next-chapter();
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    height: 16px;
+                    Text {
+                        text: AppState.elapsed;
+                        font-family: Theme.mono;
+                        font-size: 11px;
+                        color: Theme.ink-5;
+                        vertical-alignment: center;
+                        horizontal-alignment: right;
+                        width: 54px;
+                    }
+                    Scrubber {
+                        horizontal-stretch: 1;
+                        value: AppState.chapter-progress;
+                        seek(v) => {
+                            AppState.seek-chapter(v);
+                        }
+                    }
+                    Text {
+                        text: AppState.opts.show-time-left ? AppState.book-remaining : AppState.remaining;
+                        font-family: Theme.mono;
+                        font-size: 11px;
+                        color: Theme.ink-5;
+                        vertical-alignment: center;
+                        width: 54px;
                     }
                 }
             }
-            IconBtn {
-                icon: Icons.moon;
-                label: "Sleep timer: " + AppState.sleep-label;
-                tint: AppState.sleep-active ? Theme.accent : Theme.ink-2;
-                clicked => {
-                    AppState.cycle-sleep();
-                }
-            }
-            out-btn := IconBtn {
-                icon: Icons.headphones;
-                label: "Audio output: " + AppState.output-label;
-                clicked => {
-                    root.show-outputs(self.absolute-position.x, self.absolute-position.y);
-                }
-            }
-            IconBtn {
-                icon: Icons.expand;
-                label: "Open full player";
-                clicked => {
-                    AppState.navigate(Page.player);
+        }
+
+        // Tools
+        HorizontalLayout {
+            width: info.width;
+            alignment: end;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    height: 40px;
+                    border-radius: 20px;
+                    background: #FFFFFF08;
+                    border-width: 1px;
+                    border-color: #FFFFFF12;
+                    HorizontalLayout {
+                        padding-left: 4px;
+                        padding-right: 4px;
+                        spacing: 0px;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                height: 32px;
+                                width: speed-t.preferred-width + 20px;
+                                border-radius: 16px;
+                                background: speed-ta.has-hover ? #FFFFFF14 : transparent;
+                                animate background { duration: 150ms; }
+                                speed-t := Text {
+                                    text: AppState.speed-label;
+                                    font-family: Theme.mono;
+                                    font-size: 12px;
+                                    color: AppState.speed-label == "1.0×" ? Theme.ink-3 : Theme.accent;
+                                }
+                                speed-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        AppState.cycle-speed();
+                                    }
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            IconBtn {
+                                h: 32px;
+                                icon-size: 16px;
+                                icon: Icons.moon;
+                                label: "Sleep timer: " + AppState.sleep-label;
+                                tint: AppState.sleep-active ? Theme.accent : Theme.ink-3;
+                                clicked => {
+                                    AppState.cycle-sleep();
+                                }
+                            }
+                        }
+                        if !narrow: VerticalLayout {
+                            alignment: center;
+                            IconBtn {
+                                h: 32px;
+                                icon-size: 16px;
+                                icon: Icons.headphones;
+                                tint: Theme.ink-3;
+                                label: "Audio output: " + AppState.output-label;
+                                clicked => {
+                                    root.show-outputs(self.absolute-position.x, self.absolute-position.y);
+                                }
+                            }
+                        }
+                        Rectangle {
+                            width: 9px;
+                            Rectangle {
+                                width: 1px;
+                                height: 18px;
+                                background: #FFFFFF1A;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            IconBtn {
+                                h: 32px;
+                                icon-size: 16px;
+                                icon: Icons.expand;
+                                tint: Theme.ink-3;
+                                label: "Open full player";
+                                clicked => {
+                                    AppState.navigate(Page.player);
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -46,3 +46,16 @@ Name: "{autodesktop}\Taleglass"; Filename: "{app}\taleglass.exe"; Tasks: desktop
 
 [Run]
 Filename: "{app}\taleglass.exe"; Description: "{cm:LaunchProgram,Taleglass}"; Flags: nowait postinstall skipifsilent
+; Taleglass updating itself runs this installer silently with /RELAUNCH to be started again afterwards.
+Filename: "{app}\taleglass.exe"; Flags: nowait; Check: Relaunch
+
+[Code]
+function Relaunch: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/RELAUNCH') = 0 then
+      Result := True;
+end;

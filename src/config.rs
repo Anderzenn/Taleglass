@@ -62,6 +62,54 @@ pub struct Settings {
     pub compact_pinned: bool,
     /// With a tray icon, closing the window keeps playing in the background.
     pub close_to_tray: bool,
+
+    // General
+    /// Screen shown at start: 0 home, 1 library, 2 now playing.
+    pub start_page: i32,
+    /// Start in the tray without showing the window.
+    pub start_hidden: bool,
+
+    // Playback
+    pub skip_back_secs: i32,
+    pub skip_forward_secs: i32,
+    /// Speed for books that haven't been played yet.
+    pub default_speed: f32,
+    /// Go back this many seconds when resuming after a break of a minute or more.
+    pub rewind_on_resume_secs: i32,
+    /// When a book in a series ends, start the next one.
+    pub continue_series: bool,
+    /// Fade out over the last seconds of the sleep timer.
+    pub sleep_fade: bool,
+
+    // Library
+    pub scan_on_start: bool,
+    /// Show automatic collections (genres, in progress, finished…) in the sidebar.
+    pub auto_collections: bool,
+    /// Sort order for book lists: see `library::sort::Sort`.
+    pub library_sort: i32,
+    /// Leave finished books out of "Recently added" on the home screen.
+    pub hide_finished_home: bool,
+
+    // Audible
+    pub sync_on_start: bool,
+    /// Send listening positions to Audible and pick up positions from other devices.
+    pub sync_progress: bool,
+    /// Download new purchases as soon as they appear.
+    pub auto_download: bool,
+    /// Folder layout for downloads: 0 Author/Title, 1 Author/Series/Title, 2 all in one folder.
+    pub file_layout: i32,
+    /// For old .aax files: the account's activation bytes, as 8 hex digits.
+    pub activation_bytes: String,
+
+    // Appearance
+    /// Tint the window with colours from the cover of the current book.
+    pub cover_tint: bool,
+    /// Show time left in the book rather than the chapter's end time.
+    pub show_time_left: bool,
+    /// Look for new versions on GitHub.
+    pub check_updates: bool,
+    /// Download and install new versions without asking.
+    pub auto_update: bool,
 }
 
 impl Default for Settings {
@@ -78,6 +126,27 @@ impl Default for Settings {
             last_book: None,
             compact_pinned: true,
             close_to_tray: true,
+            start_page: 0,
+            start_hidden: false,
+            skip_back_secs: 15,
+            skip_forward_secs: 30,
+            default_speed: 1.0,
+            rewind_on_resume_secs: 3,
+            continue_series: true,
+            sleep_fade: true,
+            scan_on_start: true,
+            auto_collections: true,
+            library_sort: 0,
+            hide_finished_home: false,
+            sync_on_start: true,
+            sync_progress: true,
+            auto_download: false,
+            file_layout: 0,
+            activation_bytes: String::new(),
+            cover_tint: true,
+            show_time_left: false,
+            check_updates: true,
+            auto_update: true,
         }
     }
 }

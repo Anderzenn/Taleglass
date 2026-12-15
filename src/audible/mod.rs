@@ -2,6 +2,7 @@
 
 pub mod api;
 pub mod auth;
+pub mod browser_login;
 pub mod download;
 pub mod locale;
 pub mod store;

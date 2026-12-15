@@ -23,6 +23,24 @@ pub fn tool(name: &str) -> PathBuf {
     dirs.into_iter().map(|d| d.join(&file)).find(|p| p.is_file()).unwrap_or_else(|| PathBuf::from(file))
 }
 
+static ACTIVATION_BYTES: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
+
+/// The account's activation bytes, for old Audible .aax files.
+pub fn set_activation_bytes(bytes: &str) {
+    if let Ok(mut b) = ACTIVATION_BYTES.write() {
+        *b = bytes.trim().to_string();
+    }
+}
+
+/// FFmpeg options that must come before `-i` for this input: the activation bytes for .aax.
+pub fn input_options(path: &Path) -> Vec<String> {
+    let is_aax = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("aax"));
+    match ACTIVATION_BYTES.read() {
+        Ok(b) if is_aax && !b.is_empty() => vec!["-activation_bytes".into(), b.clone()],
+        _ => Vec::new(),
+    }
+}
+
 /// A command for one of those programs. On Windows it runs without flashing up a console window.
 pub fn command(name: &str) -> Command {
     #[allow(unused_mut)]
@@ -189,6 +207,43 @@ pub fn natural_key(s: &str) -> Vec<(u8, u64, String)> {
 pub fn file_stem(p: &Path) -> String {
     p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
 }
+
+/// Ask Windows 11 to round the corners of a window we draw the frame for ourselves.
+/// Earlier versions of Windows ignore it.
+#[cfg(windows)]
+pub fn round_corners(window: &slint::Window) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use slint::winit_030::{winit, WinitWindowAccessor};
+
+    #[link(name = "dwmapi")]
+    extern "system" {
+        fn DwmSetWindowAttribute(
+            hwnd: *mut std::ffi::c_void,
+            attr: u32,
+            value: *const std::ffi::c_void,
+            size: u32,
+        ) -> i32;
+    }
+    const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+    const DWMWCP_ROUND: u32 = 2;
+
+    let hwnd = window
+        .with_winit_window(|w: &winit::window::Window| match w.window_handle().ok()?.as_raw() {
+            RawWindowHandle::Win32(h) => Some(h.hwnd.get() as *mut std::ffi::c_void),
+            _ => None,
+        })
+        .flatten();
+    if let Some(hwnd) = hwnd {
+        let pref = DWMWCP_ROUND;
+        // SAFETY: hwnd is a live window owned by this process; the value is a u32 as documented.
+        unsafe {
+            DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &pref as *const u32 as *const _, 4);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn round_corners(_window: &slint::Window) {}
 
 #[cfg(test)]
 mod tests {

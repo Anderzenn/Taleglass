@@ -47,6 +47,7 @@ pub fn ffmpeg_available() -> bool {
 pub fn probe(path: &Path) -> Result<Probe> {
     let out = crate::util::command("ffprobe")
         .args(["-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters"])
+        .args(crate::util::input_options(path))
         .arg(path)
         .stdin(Stdio::null())
         .output()
@@ -116,7 +117,9 @@ pub fn probe(path: &Path) -> Result<Probe> {
 /// Save the embedded cover picture as a JPEG. Returns false when the file has none.
 pub fn extract_cover(path: &Path, out: &Path) -> bool {
     let status = crate::util::command("ffmpeg")
-        .args(["-v", "error", "-y", "-i"])
+        .args(["-v", "error", "-y"])
+        .args(crate::util::input_options(path))
+        .arg("-i")
         .arg(path)
         .args(["-an", "-map", "0:v:0", "-frames:v", "1", "-vf", "scale='min(800,iw)':-2", "-q:v", "3"])
         .arg(out)

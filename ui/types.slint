@@ -64,6 +64,14 @@ export struct NavCollection {
     count: int,
 }
 
+// An automatic collection in the sidebar.
+export struct SmartCollection {
+    key: string,
+    name: string,
+    colour: color,
+    count: int,
+}
+
 export struct Choice {
     label: string,
     selected: bool,
@@ -89,4 +97,31 @@ export struct StoreItem {
     owned: bool,
     wished: bool,
     in-plus: bool,
+}
+
+// Everything on the settings screen. Choices are indexes into the lists shown there.
+export struct Opts {
+    start-page: int,            // 0 home, 1 library, 2 now playing
+    start-hidden: bool,
+    close-to-tray: bool,
+    skip-back: int,             // index into 5, 10, 15, 30, 45, 60 s
+    skip-forward: int,
+    default-speed: int,         // index into the speed list
+    rewind: int,                // index into off, 2, 3, 5, 10, 30 s
+    continue-series: bool,
+    sleep-fade: bool,
+    scan-on-start: bool,
+    auto-collections: bool,
+    library-sort: int,
+    hide-finished-home: bool,
+    sync-on-start: bool,
+    sync-progress: bool,
+    auto-download: bool,
+    file-layout: int,
+    keep-original: bool,
+    activation-bytes: string,
+    cover-tint: bool,
+    show-time-left: bool,
+    check-updates: bool,
+    auto-update: bool,
 }
