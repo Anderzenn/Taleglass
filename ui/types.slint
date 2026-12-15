@@ -1,6 +1,6 @@
 // Data passed from Rust to the UI.
 
-export enum Page { home, library, series, authors, narrators, downloaded, collection, search, book, player, settings }
+export enum Page { home, library, series, authors, narrators, downloaded, collection, search, book, player, settings, store, product }
 
 export struct BookItem {
     id: int,
@@ -72,4 +72,21 @@ export struct Choice {
 export struct Marketplace {
     code: string,
     name: string,
+}
+
+// A title in the Audible store.
+export struct StoreItem {
+    asin: string,
+    book: BookItem,          // title, author, cover and colours, for the Cover component
+    narrator: string,
+    price: string,           // "$24.95", or empty
+    credit: bool,            // can be bought with a credit
+    buyable: bool,
+    rating: float,           // 0..5
+    rating-label: string,    // "4.6"
+    ratings: string,         // "1,234 ratings"
+    length: string,          // "12 h 34 m"
+    owned: bool,
+    wished: bool,
+    in-plus: bool,
 }

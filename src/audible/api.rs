@@ -65,7 +65,13 @@ impl Api {
         Api { creds, agent: agent() }
     }
 
-    fn call(&self, method: &str, path_query: &str, body: Option<&Value>, extra: &[(&str, String)]) -> Result<Value> {
+    pub(super) fn call(
+        &self,
+        method: &str,
+        path_query: &str,
+        body: Option<&Value>,
+        extra: &[(&str, String)],
+    ) -> Result<Value> {
         let base = self.creds.locale().api_base();
         let body_text = body.map(|b| b.to_string()).unwrap_or_default();
         let headers = self.creds.sign(method, path_query, &body_text)?;
@@ -86,7 +92,15 @@ impl Api {
             req.call()
         };
         match resp {
-            Ok(r) => Ok(r.into_json()?),
+            Ok(r) => {
+                // Some calls (wishlist, orders) answer with an empty body.
+                let text = r.into_string()?;
+                if text.trim().is_empty() {
+                    Ok(Value::Null)
+                } else {
+                    Ok(serde_json::from_str(&text)?)
+                }
+            }
             Err(ureq::Error::Status(401 | 403, _)) => {
                 bail!("Audible didn't accept this device any more. Sign out and sign in again.")
             }

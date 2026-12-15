@@ -1,0 +1,624 @@
+// The Audible store: browsing and search, and a product page with sample, wishlist and buying.
+
+import { Theme, Icons, Metrics } from "../theme.slint";
+import { Page, StoreItem } from "../types.slint";
+import { AppState } from "../state.slint";
+import { Icon, Btn, IconBtn, Eyebrow, Chip, Cover, Field } from "../components.slint";
+
+component Stars inherits HorizontalLayout {
+    in property <float> rating;
+    in property <length> size: 13px;
+    spacing: 2px;
+    for i in 5: Icon {
+        data: Icons.star;
+        size: root.size;
+        weight: 1.5;
+        filled: root.rating >= i + 0.75;
+        tint: root.rating >= i + 0.25 ? Theme.accent : Theme.ink-6;
+    }
+}
+
+component StoreTile inherits Rectangle {
+    in property <StoreItem> item;
+    in property <length> size: 160px;
+    callback clicked;
+    width: size;
+    height: size + 74px;
+    Rectangle {
+        y: 0;
+        width: root.size;
+        height: root.size;
+        border-radius: 16px;
+        drop-shadow-blur: 30px;
+        drop-shadow-offset-y: 14px;
+        drop-shadow-color: #000000AA;
+        background: root.item.book.has-cover ? transparent : root.item.book.tint;
+        Cover {
+            width: parent.width;
+            height: parent.height;
+            border-radius: 16px;
+            book: root.item.book;
+            title-size: root.size > 200px ? 16px : 13px;
+        }
+        if root.item.owned || root.item.wished: Rectangle {
+            x: parent.width - 34px;
+            y: 8px;
+            width: 26px;
+            height: 26px;
+            border-radius: 13px;
+            background: #0000008C;
+            Icon {
+                data: root.item.owned ? Icons.check : Icons.heart;
+                filled: !root.item.owned;
+                size: 14px;
+                weight: 2;
+                tint: root.item.owned ? Theme.ok : Theme.accent;
+            }
+        }
+        Rectangle {
+            border-radius: 16px;
+            border-width: 1px;
+            border-color: ta.has-hover ? #FFFFFF40 : #FFFFFF14;
+        }
+    }
+    VerticalLayout {
+        y: root.size + 10px;
+        height: 62px;
+        spacing: 4px;
+        padding-left: 2px;
+        padding-right: 2px;
+        Text {
+            text: root.item.book.title;
+            font-size: 14px;
+            font-weight: 500;
+            color: Theme.ink;
+            overflow: elide;
+        }
+        Text {
+            text: root.item.book.author;
+            font-size: 13px;
+            color: Theme.ink-5;
+            overflow: elide;
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            if root.item.rating > 0: Stars {
+                rating: root.item.rating;
+                size: 11px;
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            Text {
+                text: root.item.owned ? "In your library" : root.item.in-plus ? "In Plus" : root.item.price;
+                font-size: 12px;
+                font-family: root.item.owned || root.item.in-plus ? Theme.font : Theme.mono;
+                color: root.item.owned ? Theme.ok-text : Theme.ink-3;
+                vertical-alignment: center;
+            }
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component StoreGrid inherits Rectangle {
+    in property <[StoreItem]> items;
+    in property <length> min-tile: 150px;
+    in property <length> gap: 20px;
+    private property <int> cols: max(2, floor((self.width + gap) / (min-tile + gap)));
+    private property <length> tile: (self.width - gap * (cols - 1)) / cols;
+    private property <int> rows: ceil(items.length / cols);
+    height: rows * (tile + 74px) + max(0, rows - 1) * 26px;
+    for it[i] in items: StoreTile {
+        x: mod(i, root.cols) * (root.tile + root.gap);
+        y: floor(i / root.cols) * (root.tile + 74px + 26px);
+        item: it;
+        size: root.tile;
+        clicked => {
+            AppState.store-open(it.asin);
+        }
+    }
+}
+
+component Tab inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> on;
+    callback clicked;
+    height: Theme.h-sm;
+    width: row.preferred-width;
+    border-radius: self.height / 2;
+    background: on ? Theme.ink : ta.has-hover ? #FFFFFF1A : #FFFFFF0D;
+    border-width: on ? 0px : 1px;
+    border-color: #FFFFFF1A;
+    row := HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 6px;
+        if root.icon != "": Icon {
+            data: root.icon;
+            size: 14px;
+            tint: root.on ? #0B0C10 : Theme.ink-2;
+        }
+        Text {
+            text: root.text;
+            font-size: 13px;
+            font-weight: 500;
+            color: root.on ? #0B0C10 : Theme.ink-2;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component StoreView inherits Flickable {
+    min-height: 0px;
+    max-width: 100000px;
+    max-height: 100000px;
+    VerticalLayout {
+        alignment: start;
+        spacing: 18px;
+        padding-bottom: 8px;
+
+        HorizontalLayout {
+            padding-left: 4px;
+            spacing: 12px;
+            VerticalLayout {
+                spacing: 6px;
+                horizontal-stretch: 1;
+                Text {
+                    text: "Audible store";
+                    font-size: 28px;
+                    font-weight: 600;
+                    letter-spacing: -0.6px;
+                    color: Theme.ink;
+                }
+                Text {
+                    text: AppState.audible-connected ? AppState.store-subtitle : "Sign in to Audible to browse and buy.";
+                    font-size: 13px;
+                    color: Theme.ink-5;
+                }
+            }
+            if AppState.store-credits != "": VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                Chip {
+                    text: AppState.store-credits;
+                    icon: Icons.ticket;
+                    background: Theme.accent-soft;
+                    ink: Theme.accent-text;
+                }
+            }
+        }
+
+        if !AppState.audible-connected: Rectangle {
+            border-radius: 24px;
+            background: Theme.glass-soft;
+            border-width: 1px;
+            border-color: Theme.line;
+            HorizontalLayout {
+                padding: 24px;
+                spacing: 16px;
+                Text {
+                    text: "The store uses your Audible account, so you see your own prices, credits and what you already own.";
+                    font-size: 14px;
+                    color: Theme.ink-2;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Btn {
+                        kind: "primary";
+                        text: "Sign in";
+                        icon: Icons.user;
+                        clicked => {
+                            AppState.navigate(Page.settings);
+                        }
+                    }
+                }
+            }
+        }
+
+        if AppState.audible-connected: VerticalLayout {
+            spacing: 14px;
+            HorizontalLayout {
+                spacing: 8px;
+                query := Field {
+                    horizontal-stretch: 1;
+                    placeholder: "Search titles, authors, narrators, series…";
+                    text <=> AppState.store-query;
+                    accepted(t) => {
+                        AppState.store-search(t);
+                    }
+                }
+                Btn {
+                    horizontal-stretch: 0;
+                    kind: "glass";
+                    text: "Search";
+                    icon: Icons.search;
+                    clicked => {
+                        AppState.store-search(query.text);
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Tab {
+                    text: "Best sellers";
+                    on: AppState.store-tab == 0;
+                    clicked => {
+                        AppState.store-pick-tab(0);
+                    }
+                }
+                Tab {
+                    text: "New releases";
+                    on: AppState.store-tab == 1;
+                    clicked => {
+                        AppState.store-pick-tab(1);
+                    }
+                }
+                Tab {
+                    text: "Top rated";
+                    on: AppState.store-tab == 2;
+                    clicked => {
+                        AppState.store-pick-tab(2);
+                    }
+                }
+                Tab {
+                    text: "Wishlist";
+                    icon: Icons.heart;
+                    on: AppState.store-tab == 3;
+                    clicked => {
+                        AppState.store-pick-tab(3);
+                    }
+                }
+                if AppState.store-tab == 4: Tab {
+                    text: "Search results";
+                    icon: Icons.search;
+                    on: true;
+                }
+            }
+        }
+
+        if AppState.store-error != "": Text {
+            text: AppState.store-error;
+            font-size: 14px;
+            color: #FF9A8A;
+            wrap: word-wrap;
+        }
+
+        if AppState.audible-connected && AppState.store-items.length == 0 && !AppState.store-loading && AppState.store-error == "": Text {
+            text: AppState.store-tab == 3 ? "Your wishlist is empty. Tap the heart on any title to save it for later." : "Nothing found.";
+            font-size: 14px;
+            color: Theme.ink-5;
+        }
+
+        if AppState.store-items.length > 0: StoreGrid {
+            items: AppState.store-items;
+        }
+
+        if AppState.store-loading: Text {
+            text: "Loading…";
+            font-size: 14px;
+            color: Theme.ink-4;
+            horizontal-alignment: center;
+        }
+
+        if AppState.store-has-more && !AppState.store-loading: HorizontalLayout {
+            alignment: center;
+            Btn {
+                kind: "glass";
+                text: "Show more";
+                clicked => {
+                    AppState.store-more();
+                }
+            }
+        }
+    }
+}
+
+export component ProductView inherits Flickable {
+    min-height: 0px;
+    max-width: 100000px;
+    max-height: 100000px;
+    private property <bool> read-more;
+    private property <bool> confirm-credit;
+
+    VerticalLayout {
+        alignment: start;
+        padding-top: 8px;
+        padding-left: 32px;
+        padding-right: 32px;
+        padding-bottom: 32px;
+        spacing: 24px;
+
+        Rectangle {
+            border-radius: 32px;
+            background: #12101480;
+            border-width: 1px;
+            border-color: Theme.line;
+            HorizontalLayout {
+                padding: 32px;
+                spacing: 40px;
+
+                VerticalLayout {
+                    width: 300px;
+                    spacing: 12px;
+                    alignment: start;
+                    Rectangle {
+                        height: 300px;
+                        border-radius: 22px;
+                        background: AppState.product.book.has-cover ? transparent : AppState.product.book.tint;
+                        drop-shadow-blur: 80px;
+                        drop-shadow-offset-y: 36px;
+                        drop-shadow-color: AppState.product.book.ambient.with-alpha(0.7);
+                        Cover {
+                            width: parent.width;
+                            height: parent.height;
+                            border-radius: 22px;
+                            book: AppState.product.book;
+                            title-size: 30px;
+                            inset: 24px;
+                            show-author: true;
+                            author-size: 12px;
+                        }
+                    }
+
+                    // Owned: go to it in the library.
+                    if AppState.product.owned: Btn {
+                        kind: "primary";
+                        h: Theme.h-lg;
+                        text: "In your library";
+                        icon: Icons.library;
+                        clicked => {
+                            AppState.product-library();
+                        }
+                    }
+
+                    if !AppState.product.owned && AppState.product.buyable && AppState.product.credit: Btn {
+                        kind: "primary";
+                        h: Theme.h-lg;
+                        text: AppState.buying ? "Buying…" : "Buy with 1 credit";
+                        icon: Icons.ticket;
+                        enabled: !AppState.buying;
+                        clicked => {
+                            root.confirm-credit = true;
+                            confirm.show();
+                        }
+                    }
+                    if !AppState.product.owned && AppState.product.buyable && AppState.product.price != "": Btn {
+                        kind: AppState.product.credit ? "glass" : "primary";
+                        h: AppState.product.credit ? Theme.h-md : Theme.h-lg;
+                        text: AppState.buying ? "Buying…" : "Buy for " + AppState.product.price;
+                        icon: Icons.card;
+                        enabled: !AppState.buying;
+                        clicked => {
+                            root.confirm-credit = false;
+                            confirm.show();
+                        }
+                    }
+                    if !AppState.product.owned && AppState.product.in-plus: Btn {
+                        kind: "glass";
+                        text: "Included with Plus: add on Audible";
+                        icon: Icons.external;
+                        icon-size: 15px;
+                        text-size: 13px;
+                        clicked => {
+                            AppState.product-web();
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        if AppState.product.book.title != "": Btn {
+                            horizontal-stretch: 1;
+                            kind: AppState.sample-playing ? "tint" : "glass";
+                            text-size: 13px;
+                            text: AppState.sample-playing ? "Stop sample" : "Play sample";
+                            icon: AppState.sample-playing ? Icons.pause : Icons.play;
+                            icon-filled: true;
+                            icon-size: 15px;
+                            clicked => {
+                                AppState.product-sample();
+                            }
+                        }
+                        if !AppState.product.owned: Btn {
+                            horizontal-stretch: 1;
+                            kind: AppState.product.wished ? "tint" : "glass";
+                            text-size: 13px;
+                            text: AppState.product.wished ? "On wishlist" : "Wishlist";
+                            icon: Icons.heart;
+                            icon-filled: AppState.product.wished;
+                            icon-size: 15px;
+                            clicked => {
+                                AppState.product-wish();
+                            }
+                        }
+                    }
+                    Btn {
+                        kind: "ghost";
+                        h: Theme.h-sm;
+                        text-size: 13px;
+                        text: "Open on Audible";
+                        icon: Icons.external;
+                        icon-size: 15px;
+                        clicked => {
+                            AppState.product-web();
+                        }
+                    }
+                    if AppState.product-error != "": Text {
+                        text: AppState.product-error;
+                        font-size: 13px;
+                        color: #FF9A8A;
+                        wrap: word-wrap;
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 10px;
+                    alignment: start;
+                    if AppState.product-eyebrow != "": Eyebrow {
+                        text: AppState.product-eyebrow;
+                        color: Theme.accent;
+                    }
+                    Text {
+                        text: AppState.product.book.title;
+                        font-size: 40px;
+                        font-weight: 600;
+                        letter-spacing: -1.2px;
+                        color: Theme.ink;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: "by " + AppState.product.book.author + (AppState.product.narrator != "" ? " · narrated by " + AppState.product.narrator : "");
+                        font-size: 15px;
+                        color: Theme.ink-3;
+                        wrap: word-wrap;
+                    }
+                    if AppState.product.rating > 0: HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Stars {
+                            rating: AppState.product.rating;
+                            size: 15px;
+                        }
+                        Text {
+                            text: AppState.product.rating-label + "  ·  " + AppState.product.ratings;
+                            font-size: 13px;
+                            color: Theme.ink-4;
+                            vertical-alignment: center;
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-top: 6px;
+                        spacing: 8px;
+                        alignment: start;
+                        for t in AppState.product-tags: Chip {
+                            text: t;
+                        }
+                    }
+                    if AppState.product-loading && AppState.product-description == "": Text {
+                        text: "Loading details…";
+                        font-size: 14px;
+                        color: Theme.ink-5;
+                    }
+                    if AppState.product-description != "": VerticalLayout {
+                        padding-top: 10px;
+                        spacing: 4px;
+                        Text {
+                            max-width: 720px;
+                            text: AppState.product-description;
+                            font-size: 15px;
+                            color: Theme.ink-2;
+                            wrap: word-wrap;
+                            overflow: elide;
+                            max-height: root.read-more ? 4000px : 96px;
+                        }
+                        if AppState.product-description.character-count > 320: HorizontalLayout {
+                            alignment: start;
+                            Text {
+                                text: root.read-more ? "Show less" : "Read more";
+                                font-size: 15px;
+                                font-weight: 500;
+                                color: Theme.accent-hover;
+                                TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        root.read-more = !root.read-more;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        padding-top: 14px;
+                        spacing: 8px;
+                        for k[i] in AppState.product-facts-keys: HorizontalLayout {
+                            spacing: 16px;
+                            Text {
+                                width: 110px;
+                                text: k;
+                                font-size: 13px;
+                                color: Theme.ink-5;
+                            }
+                            Text {
+                                text: AppState.product-facts-values[i];
+                                font-size: 13px;
+                                color: Theme.ink-2;
+                                wrap: word-wrap;
+                                horizontal-stretch: 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Asks before spending anything.
+    confirm := PopupWindow {
+        x: (root.width - 440px) / 2;
+        y: 140px;
+        width: 440px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            border-radius: 24px;
+            background: #16181FF2;
+            border-width: 1px;
+            border-color: Theme.line-strong;
+            drop-shadow-blur: 60px;
+            drop-shadow-color: #000000CC;
+            VerticalLayout {
+                padding: 24px;
+                spacing: 14px;
+                Text {
+                    text: root.confirm-credit ? "Buy with a credit?" : "Buy for " + AppState.product.price + "?";
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Theme.ink;
+                }
+                Text {
+                    text: root.confirm-credit
+                        ? "“" + AppState.product.book.title + "” will cost 1 credit from your Audible account and go straight into your library."
+                        : "“" + AppState.product.book.title + "” will be charged to the payment method on your Audible account and go straight into your library.";
+                    font-size: 14px;
+                    color: Theme.ink-3;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: end;
+                    Btn {
+                        kind: "ghost";
+                        text: "Cancel";
+                        clicked => {
+                            confirm.close();
+                        }
+                    }
+                    Btn {
+                        kind: "primary";
+                        text: root.confirm-credit ? "Buy with 1 credit" : "Buy for " + AppState.product.price;
+                        clicked => {
+                            confirm.close();
+                            AppState.product-buy(root.confirm-credit);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

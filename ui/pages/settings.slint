@@ -171,7 +171,7 @@ export component SettingsView inherits Flickable {
                     Btn {
                         kind: "primary";
                         text: "Sign in with Audible";
-                        icon: Icons.external;
+                        icon: Icons.user;
                         clicked => {
                             AppState.audible-start-login(AppState.marketplace-index);
                         }
@@ -179,7 +179,39 @@ export component SettingsView inherits Flickable {
                 }
             }
 
-            if !AppState.audible-connected && AppState.login-url != "": VerticalLayout {
+            if !AppState.audible-connected && AppState.login-url != "" && AppState.login-in-window: VerticalLayout {
+                spacing: 14px;
+                Text {
+                    text: AppState.audible-busy ? "Signed in. Connecting to Audible…" : "Sign in with your Amazon account in the window that just opened. Taleglass connects by itself as soon as you're done.";
+                    font-size: 14px;
+                    color: Theme.ink-2;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Btn {
+                        kind: "glass";
+                        h: Theme.h-sm;
+                        text: "Use my browser instead";
+                        icon: Icons.external;
+                        icon-size: 15px;
+                        clicked => {
+                            AppState.audible-use-browser();
+                        }
+                    }
+                    Btn {
+                        kind: "ghost";
+                        h: Theme.h-sm;
+                        text: "Cancel";
+                        clicked => {
+                            AppState.audible-cancel-login();
+                        }
+                    }
+                }
+            }
+
+            if !AppState.audible-connected && AppState.login-url != "" && !AppState.login-in-window: VerticalLayout {
                 spacing: 14px;
                 Step {
                     num: "1";

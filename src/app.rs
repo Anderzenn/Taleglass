@@ -26,6 +26,8 @@ use crate::{
     NavCollection, Page,
 };
 
+mod store;
+
 const SPEEDS: [f32; 5] = [0.8, 1.0, 1.25, 1.5, 2.0];
 const SLEEPS: [&str; 4] = ["Off", "15 min", "30 min", "End of chapter"];
 const WAVE_BARS: usize = 120;
@@ -105,6 +107,11 @@ pub struct App {
     detail: Option<i64>,
     audible: Option<auth::Credentials>,
     pending_login: Option<auth::PendingLogin>,
+    /// The sign-in window, while it's open.
+    login_window: Option<Arc<std::sync::Mutex<std::process::Child>>>,
+    login_gen: u64,
+    /// Signing in through the window rather than the browser.
+    login_via_window: bool,
     syncing: bool,
     downloads: HashMap<i64, Dl>,
     scanning: bool,
@@ -116,6 +123,7 @@ pub struct App {
     tray: Option<Tray>,
     main_visible: bool,
     compact_visible: bool,
+    store: store::Store,
 }
 
 impl App {
@@ -145,6 +153,9 @@ impl App {
             detail: None,
             audible,
             pending_login: None,
+            login_window: None,
+            login_gen: 0,
+            login_via_window: false,
             syncing: false,
             downloads: HashMap::new(),
             scanning: false,
@@ -155,6 +166,7 @@ impl App {
             tray: None,
             main_visible: true,
             compact_visible: false,
+            store: store::Store::default(),
             ffmpeg_ok,
         };
         APP.with(|cell| *cell.borrow_mut() = Some(app));
@@ -168,6 +180,7 @@ impl App {
 
     fn start(&mut self) {
         wire(&self.main.global::<AppState>(), false);
+        store::wire(&self.main.global::<AppState>());
         wire(&self.compact.global::<AppState>(), true);
 
         self.media = MediaKeys::new(None, |cmd| post(move |a| a.media_command(cmd)));
@@ -549,6 +562,11 @@ impl App {
                 self.refresh_settings();
             }
             Page::Player => self.refresh_now_playing(),
+            Page::Store => self.refresh_store(),
+            Page::Product => self.refresh_product(),
+        }
+        if page != Page::Product {
+            self.stop_sample();
         }
         self.state().set_page(page);
     }
@@ -716,6 +734,7 @@ impl App {
         st.set_audible_connected(self.audible.is_some());
         st.set_audible_account(account.unwrap_or_default().into());
         st.set_login_url(self.pending_login.as_ref().map(|p| p.url.clone()).unwrap_or_default().into());
+        st.set_login_in_window(self.login_via_window);
         st.set_audible_busy(self.syncing);
         st.set_folders(model(folders));
         st.set_download_dir(self.settings.download_dir.display().to_string().into());
@@ -992,6 +1011,7 @@ impl App {
         if let Some(err) = self.player.take_error() {
             self.state().set_player_error(err.into());
         }
+        self.tick_sample();
         if self.now.is_none() {
             return;
         }
@@ -1417,11 +1437,99 @@ impl App {
         self.settings.marketplace = code.to_string();
         self.save_settings();
         let pending = auth::start_login(code);
-        if let Err(e) = open::that(&pending.url) {
-            log::warn!("could not open the browser: {e}");
+        self.close_login_window();
+        self.state().set_audible_status("".into());
+        // Sign in inside our own window when the helper is installed; else in the browser.
+        if !self.open_login_window(&pending.url) {
+            open_in_browser(&pending.url);
         }
         self.pending_login = Some(pending);
-        self.state().set_audible_status("".into());
+        self.refresh_settings();
+    }
+
+    /// Start the sign-in window. Returns false when it isn't available.
+    fn open_login_window(&mut self, url: &str) -> bool {
+        let Some(helper) = login_helper() else { return false };
+        let child = std::process::Command::new(&helper)
+            .arg(url)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+        let child = match child {
+            Ok(c) => Arc::new(std::sync::Mutex::new(c)),
+            Err(e) => {
+                log::warn!("couldn't start {}: {e}", helper.display());
+                return false;
+            }
+        };
+        self.login_gen += 1;
+        let generation = self.login_gen;
+        self.login_window = Some(child.clone());
+        self.login_via_window = true;
+        thread::spawn(move || {
+            // Poll rather than wait, so Cancel can kill the window meanwhile.
+            let status = loop {
+                match child.lock().map(|mut c| c.try_wait()) {
+                    Ok(Ok(Some(st))) => break st.code(),
+                    Ok(Ok(None)) => {}
+                    _ => break None,
+                }
+                thread::sleep(Duration::from_millis(200));
+            };
+            let mut out = String::new();
+            if let Ok(mut c) = child.lock() {
+                if let Some(mut so) = c.stdout.take() {
+                    use std::io::Read;
+                    let _ = so.read_to_string(&mut out);
+                }
+            }
+            post(move |a| a.login_window_closed(generation, status, out.trim().to_string()));
+        });
+        true
+    }
+
+    fn login_window_closed(&mut self, generation: u64, status: Option<i32>, url: String) {
+        if generation != self.login_gen || self.login_window.is_none() {
+            return; // cancelled, or replaced by a newer sign-in
+        }
+        self.login_window = None;
+        match status {
+            Some(0) if !url.is_empty() => self.audible_finish_login(&url),
+            Some(2) => {
+                self.login_via_window = false;
+                self.pending_login = None;
+                self.state().set_audible_status("Sign-in window closed before finishing.".into());
+            }
+            _ => {
+                // The window couldn't run (no WebKitGTK, for instance): carry on in the browser.
+                self.login_via_window = false;
+                if let Some(p) = &self.pending_login {
+                    open_in_browser(&p.url);
+                }
+                self.state().set_audible_status(
+                    "The sign-in window couldn't open, so Amazon's page opened in your browser instead.".into(),
+                );
+            }
+        }
+        self.refresh_settings();
+    }
+
+    fn close_login_window(&mut self) {
+        self.login_via_window = false;
+        if let Some(c) = self.login_window.take() {
+            if let Ok(mut c) = c.lock() {
+                let _ = c.kill();
+            }
+        }
+    }
+
+    /// Switch from the sign-in window to the browser, pasting the address back by hand.
+    fn audible_use_browser(&mut self) {
+        self.close_login_window();
+        if let Some(p) = &self.pending_login {
+            open_in_browser(&p.url);
+        }
         self.refresh_settings();
     }
 
@@ -1452,7 +1560,10 @@ impl App {
                         a.start_sync(true);
                     }
                     Err(e) => {
-                        a.state().set_audible_status(format!("{e:#}").into());
+                        // The code can only be used once, so start over from the button.
+                        a.login_via_window = false;
+                        a.pending_login = None;
+                        a.state().set_audible_status(format!("Signing in didn't work: {e:#}").into());
                         a.refresh_settings();
                     }
                 }
@@ -1461,6 +1572,7 @@ impl App {
     }
 
     fn audible_cancel_login(&mut self) {
+        self.close_login_window();
         self.pending_login = None;
         self.state().set_audible_status("".into());
         self.refresh_settings();
@@ -1481,6 +1593,7 @@ impl App {
             let _ = self.db.delete_book(id);
         }
         self.reload_books();
+        self.store_reset();
         self.state().set_audible_status("Signed out. Downloaded books stay in your library.".into());
         self.refresh_settings();
     }
@@ -1507,6 +1620,7 @@ impl App {
                             format!("{total} titles in your Audible library. {added} new since the last sync.").into(),
                         );
                         a.reload_books();
+                        a.store_update_rows(None);
                         a.refresh_page();
                         if added > 0 {
                             a.toast(&format!(
@@ -2089,6 +2203,9 @@ fn wire(st: &AppState, compact: bool) {
     st.on_audible_finish_login(|u| {
         with_app(|a| a.audible_finish_login(&u));
     });
+    st.on_audible_use_browser(|| {
+        with_app(|a| a.audible_use_browser());
+    });
     st.on_audible_cancel_login(|| {
         with_app(|a| a.audible_cancel_login());
     });
@@ -2172,6 +2289,22 @@ fn rounded_cover(path: &Path) -> Option<Image> {
     }
     let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(rgba.as_raw(), w, h);
     Some(Image::from_rgba8(buf))
+}
+
+fn open_in_browser(url: &str) {
+    if let Err(e) = open::that(url) {
+        log::warn!("could not open the browser: {e}");
+    }
+}
+
+/// The sign-in window program: next to our own, or anywhere on PATH.
+fn login_helper() -> Option<PathBuf> {
+    const NAME: &str = "taleglass-login";
+    let beside = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join(NAME)));
+    if let Some(p) = beside.filter(|p| p.is_file()) {
+        return Some(p);
+    }
+    std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|d| d.join(NAME)).find(|p| p.is_file()))
 }
 
 fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {

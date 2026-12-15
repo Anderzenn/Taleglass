@@ -1,15 +1,16 @@
 // Main window and compact player window.
 
 import { Theme, Icons, OsKind, Metrics } from "theme.slint";
-import { Page, BookItem, ChapterItem, BookmarkItem, GroupItem, NavCollection, Choice, Marketplace } from "types.slint";
+import { Page, BookItem, ChapterItem, BookmarkItem, GroupItem, NavCollection, Choice, Marketplace, StoreItem } from "types.slint";
 import { AppState } from "state.slint";
 import { Icon, Btn, IconBtn, Eyebrow, Orb, Scrubber, Cover, SearchField, AppMark, TrafficLights, CaptionButtons } from "components.slint";
 import { Sidebar, HomeView, ShelfView, GroupsView, MiniPlayer } from "pages/library.slint";
 import { PlayerView } from "pages/player.slint";
 import { BookView } from "pages/book.slint";
 import { SettingsView } from "pages/settings.slint";
+import { StoreView, ProductView } from "pages/store.slint";
 
-export { Theme, AppState, Page, OsKind, BookItem, ChapterItem, BookmarkItem, GroupItem, NavCollection, Choice, Marketplace }
+export { Theme, AppState, Page, OsKind, BookItem, ChapterItem, BookmarkItem, GroupItem, NavCollection, Choice, Marketplace, StoreItem }
 
 // Places an orb by its centre and diameter, like a blurred CSS circle.
 component Glow inherits Orb {
@@ -28,7 +29,7 @@ component Ambient inherits Rectangle {
     in property <color> glow2;
     clip: true;
     // Library screens
-    if page != Page.player && page != Page.book: Rectangle {
+    if page != Page.player && page != Page.book && page != Page.product: Rectangle {
         Glow {
             cx: parent.width * 0.24 + 320px;
             cy: 140px;
@@ -76,7 +77,7 @@ component Ambient inherits Rectangle {
         }
     }
     // Book detail
-    if page == Page.book: Rectangle {
+    if page == Page.book || page == Page.product: Rectangle {
         Glow {
             cx: -120px + 360px;
             cy: -160px + 360px;
@@ -223,9 +224,9 @@ export component MainWindow inherits Window {
     min-width: 880px;
     min-height: 620px;
 
-    private property <bool> library-page: AppState.page != Page.player && AppState.page != Page.book && AppState.page != Page.settings;
-    private property <color> glow: AppState.page == Page.book ? AppState.detail.ambient : AppState.has-current ? AppState.ambient : #C4572E;
-    private property <color> glow2: AppState.page == Page.book ? AppState.detail.tint : AppState.current.tint;
+    private property <bool> library-page: AppState.page != Page.player && AppState.page != Page.book && AppState.page != Page.settings && AppState.page != Page.product;
+    private property <color> glow: AppState.page == Page.book ? AppState.detail.ambient : AppState.page == Page.product ? AppState.product.book.ambient : AppState.has-current ? AppState.ambient : #C4572E;
+    private property <color> glow2: AppState.page == Page.book ? AppState.detail.tint : AppState.page == Page.product ? AppState.product.book.tint : AppState.current.tint;
     animate glow { duration: 900ms; easing: ease-in-out; }
     private property <length> popup-x;
     private property <length> popup-y;
@@ -256,7 +257,7 @@ export component MainWindow inherits Window {
     keys := FocusScope {
         key-pressed(e) => {
             if ((e.modifiers.control || e.modifiers.meta) && (e.text == "k" || e.text == "K" || e.text == "f" || e.text == "F")) {
-                if (AppState.page == Page.player || AppState.page == Page.book || AppState.page == Page.settings) {
+                if (!root.library-page || AppState.page == Page.store) {
                     AppState.navigate(Page.home);
                 }
                 search.grab-focus();
@@ -302,7 +303,7 @@ export component MainWindow inherits Window {
         }
 
         Rectangle {
-            background: AppState.page == Page.player ? #0A0807 : AppState.page == Page.book ? #08080B : Theme.bg;
+            background: AppState.page == Page.player ? #0A0807 : AppState.page == Page.book || AppState.page == Page.product ? #08080B : Theme.bg;
             border-radius: AppState.custom-chrome && !AppState.maximized && Theme.platform != OsKind.windows ? 0px : 0px;
 
             Ambient {
@@ -367,7 +368,7 @@ export component MainWindow inherits Window {
                             Btn {
                                 kind: "glass";
                                 h: Theme.h-sm;
-                                text: "Library";
+                                text: AppState.page == Page.product ? "Store" : "Library";
                                 icon: Icons.chevron-left;
                                 icon-size: 18px;
                                 gap: 4px;
@@ -383,7 +384,7 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1;
                             // search, centred
                             search := SearchField {
-                                visible: root.library-page;
+                                visible: root.library-page && AppState.page != Page.store;
                                 width: min(560px, parent.width);
                                 // Centre on the window, as long as it fits.
                                 x: max(0px, min(parent.width - self.width, (header.width - self.width) / 2 - parent.x));
@@ -407,7 +408,7 @@ export component MainWindow inherits Window {
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
-                            if AppState.page == Page.book || AppState.page == Page.settings: Text {
+                            if AppState.page == Page.book || AppState.page == Page.settings || AppState.page == Page.product: Text {
                                 x: 0;
                                 text: AppState.breadcrumb;
                                 font-size: 13px;
@@ -473,6 +474,9 @@ export component MainWindow inherits Window {
                     if AppState.page == Page.series || AppState.page == Page.authors || AppState.page == Page.narrators: GroupsView {
                         horizontal-stretch: 1;
                     }
+                    if AppState.page == Page.store: StoreView {
+                        horizontal-stretch: 1;
+                    }
                 }
                 if root.library-page && AppState.has-current: Rectangle {
                     height: 76px + 32px;
@@ -500,6 +504,9 @@ export component MainWindow inherits Window {
                         root.popup-y = py;
                         collections-popup.show();
                     }
+                }
+                if AppState.page == Page.product: ProductView {
+                    vertical-stretch: 1;
                 }
                 if AppState.page == Page.settings: SettingsView {
                     vertical-stretch: 1;

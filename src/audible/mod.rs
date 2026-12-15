@@ -4,6 +4,7 @@ pub mod api;
 pub mod auth;
 pub mod download;
 pub mod locale;
+pub mod store;
 
 /// Fetch a cover image to `to`. Returns true on success.
 pub fn fetch_cover(url: &str, to: &std::path::Path) -> bool {

@@ -28,6 +28,11 @@ pub fn by_code(code: &str) -> Locale {
 
 impl Locale {
     pub fn api_base(&self) -> String {
+        // Debug builds can be pointed at a local stand-in for testing.
+        #[cfg(debug_assertions)]
+        if let Ok(base) = std::env::var("TALEGLASS_AUDIBLE_API") {
+            return base;
+        }
         format!("https://api.audible.{}", self.domain)
     }
     pub fn amazon_api(&self) -> String {

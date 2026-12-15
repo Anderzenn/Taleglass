@@ -9,13 +9,14 @@ APPS="$HOME/.local/share/applications"
 ICONS="$HOME/.local/share/icons/hicolor/256x256/apps"
 
 if [ "$1" = "--uninstall" ]; then
-    rm -f "$BIN/taleglass" "$APPS/taleglass.desktop" "$ICONS/taleglass.png"
+    rm -f "$BIN/taleglass" "$BIN/taleglass-login" "$APPS/taleglass.desktop" "$ICONS/taleglass.png"
     echo "Taleglass removed. Your library and settings are still in ~/.config/taleglass and ~/.local/share/taleglass."
     exit 0
 fi
 
 mkdir -p "$BIN" "$APPS" "$ICONS"
 install -m 755 taleglass "$BIN/taleglass"
+[ -f taleglass-login ] && install -m 755 taleglass-login "$BIN/taleglass-login"
 install -m 644 taleglass.desktop "$APPS/taleglass.desktop"
 install -m 644 taleglass.png "$ICONS/taleglass.png"
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q "$APPS" || true

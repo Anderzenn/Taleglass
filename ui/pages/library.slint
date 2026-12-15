@@ -123,6 +123,14 @@ export component Sidebar inherits Glass {
                 AppState.navigate(Page.downloaded);
             }
         }
+        NavItem {
+            icon: Icons.bag;
+            text: "Store";
+            current: AppState.page == Page.store;
+            clicked => {
+                AppState.navigate(Page.store);
+            }
+        }
 
         Rectangle {
             height: 52px;

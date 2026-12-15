@@ -17,6 +17,8 @@ chapters and cover art, so it also plays in any other player and stays yours aft
 - Sleep timer: 15 or 30 minutes (fading out over the last few seconds), or the end of the chapter.
 - Bookmarks with notes.
 - Browse by series, author, narrator or your own collections.
+- Browse and search the Audible store, listen to samples, keep a wishlist and buy books with a
+  credit or with your card. New purchases show up in your library on their own.
 - A small always-on-top player for when you're doing other things.
 - A tray icon to pause or skip chapters without opening the window. Closing the window keeps
   the book playing in the tray (you can turn that off in Settings).
@@ -54,6 +56,11 @@ library and settings are left alone.
 The release build works on 64-bit Linux from the last few years (Ubuntu 22.04, Debian 12,
 Fedora 36 or newer, Arch and so on).
 
+Signing in to Audible opens a small sign-in window, which uses WebKitGTK. Most desktops already
+have it. If yours doesn't, install `libwebkit2gtk-4.1-0` (Debian / Ubuntu), `webkit2gtk4.1`
+(Fedora) or `webkit2gtk-4.1` (Arch). Without it, Taleglass signs you in through your web browser
+instead (see [Signing in](#signing-in)).
+
 ### Building it yourself
 
 You need a recent stable [Rust](https://rustup.rs), FFmpeg, and a few development packages.
@@ -61,19 +68,21 @@ You need a recent stable [Rust](https://rustup.rs), FFmpeg, and a few developmen
 Debian / Ubuntu / Mint / Pop!_OS:
 
 ```bash
-sudo apt install ffmpeg build-essential pkg-config libasound2-dev libfontconfig-dev libxkbcommon-dev
+sudo apt install ffmpeg build-essential pkg-config libasound2-dev libfontconfig-dev libxkbcommon-dev \
+  libgtk-3-dev libwebkit2gtk-4.1-dev
 ```
 
 Fedora:
 
 ```bash
-sudo dnf install ffmpeg gcc pkgconf-pkg-config alsa-lib-devel fontconfig-devel libxkbcommon-devel
+sudo dnf install ffmpeg gcc pkgconf-pkg-config alsa-lib-devel fontconfig-devel libxkbcommon-devel \
+  gtk3-devel webkit2gtk4.1-devel
 ```
 
 Arch / Manjaro:
 
 ```bash
-sudo pacman -S ffmpeg base-devel alsa-lib fontconfig libxkbcommon
+sudo pacman -S ffmpeg base-devel alsa-lib fontconfig libxkbcommon gtk3 webkit2gtk-4.1
 ```
 
 Then get the code and build it. The first build takes a few minutes.
@@ -87,11 +96,15 @@ cd Taleglass
 ```
 
 ```bash
-cargo run --release
+cargo build --release --workspace
 ```
 
-The finished program is `target/release/taleglass`. Copy it somewhere on your `PATH` (for example
-`~/.local/bin`) if you want to start it from a terminal or a launcher.
+This builds two programs in `target/release`: `taleglass` itself, and `taleglass-login`, the small
+sign-in window. Keep them in the same folder (or both on your `PATH`, for example in
+`~/.local/bin`). Start Taleglass with `target/release/taleglass`.
+
+The GTK and WebKitGTK packages are only needed for `taleglass-login`. If you don't want it, build
+just the player with `cargo build --release`. Signing in then goes through your browser.
 
 ## Adding your own books
 
@@ -113,24 +126,38 @@ straight away.
 ## Using it with Audible
 
 Taleglass signs in the same way as the Audible app on a phone, so it gets the same access the app
-has: your library, and the right to download the books you've bought. It never sees your Amazon
-password. The sign-in happens on Amazon's own website in your browser.
+has: your library, the store, and the right to download the books you've bought. It never sees
+your Amazon password. You sign in on Amazon's own page, and Taleglass only receives the one-time
+code Amazon hands back at the end.
 
 ### Signing in
 
 1. In **Settings → Audible**, pick the store you buy from (audible.com, audible.co.uk, audible.de
    and so on), then press **Sign in with Audible**.
-2. Your browser opens Amazon's sign-in page. Sign in as usual, including any two-step check.
-3. Amazon then shows a "page not found" error. That's expected. Copy the whole address from the
-   browser's address bar (it starts with `https://www.amazon…/ap/maplanding`).
-4. Paste it into the box in Taleglass and press **Connect**.
+2. A window with Amazon's sign-in page opens. Sign in as usual, including any two-step check.
+3. That's it. The window closes by itself and Taleglass connects.
 
 Taleglass then registers itself as a device on your account (you'll see it under *Devices* on
 Amazon, named like "Your Audible for iPhone"), and reads your library. This can take a little while
 for big libraries.
 
-The address you paste contains a one-time code that expires after a few minutes. If connecting
-fails, press **Cancel** and start again.
+**Signing in with your browser instead.** If the sign-in window can't open (WebKitGTK isn't
+installed), or you'd rather use your browser, press **Use my browser instead**. Sign in there.
+Amazon then shows a "page not found" error, which is expected. Copy the whole address from the
+address bar (it starts with `https://www.amazon…/ap/maplanding`), paste it into Taleglass and
+press **Connect**. The address holds a one-time code that expires after a few minutes, so if
+connecting fails, press **Cancel** and start again.
+
+### The store
+
+**Store** in the sidebar shows Audible's best sellers, new releases and top rated titles, plus
+your wishlist, and you can search the whole catalog. Prices and credits are the ones on your own
+account. Click a title to see its details, play the sample, add it to your wishlist or buy it.
+
+Buying always asks first. **Buy with 1 credit** uses a credit, and **Buy for …** charges the
+payment method saved on your Audible account. The book goes straight into your library and is
+ready to download a few seconds later. Titles included with Audible Plus can't be added from
+Taleglass yet; **Open on Audible** takes you to the title's page on the Audible website for that.
 
 ### Downloading
 
@@ -196,6 +223,10 @@ desktop's normal one instead, start it with:
 TALEGLASS_SYSTEM_TITLEBAR=1 taleglass
 ```
 
+**Buying failed.** Taleglass shows Audible's reason under the buttons. Common ones: no credits
+left, no payment method saved on the account, or a title that can't be bought in your country.
+Check the order on the Audible website before trying again, so you don't buy it twice.
+
 **Something else went wrong.** Start it from a terminal with more logging and look at the messages:
 
 ```bash
@@ -208,6 +239,8 @@ RUST_LOG=taleglass=debug taleglass
 - Old `.aax` files from Audible's website need an "activation bytes" code, which isn't supported.
   Downloading through Taleglass gives you `.aaxc` files instead, which don't need it.
 - Progress isn't synced back to Audible, so your phone won't know where you got to.
+- The store can't add Audible Plus titles to your library or use gift cards and promotions.
+  Use the Audible website for those.
 - The tray icon needs a desktop with tray support. KDE, Cinnamon, XFCE, MATE and Budgie have it.
   On GNOME, install the "AppIndicator and KStatusNotifierItem Support" extension. Without it,
   closing the window simply quits.

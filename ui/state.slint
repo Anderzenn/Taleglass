@@ -1,6 +1,6 @@
 // Everything the Rust side reads from or writes to the UI goes through this global.
 
-import { Page, BookItem, ChapterItem, BookmarkItem, GroupItem, NavCollection, Choice, Marketplace } from "types.slint";
+import { Page, BookItem, ChapterItem, BookmarkItem, GroupItem, NavCollection, Choice, Marketplace, StoreItem } from "types.slint";
 
 export global AppState {
     // ── Navigation ────────────────────────────────────────────────
@@ -135,6 +135,8 @@ export global AppState {
     callback audible-start-login(int);
     callback audible-finish-login(string);
     callback audible-cancel-login();
+    in property <bool> login-in-window;
+    callback audible-use-browser();
     callback audible-sync();
     callback audible-sign-out();
     callback open-url(string);
@@ -155,4 +157,35 @@ export global AppState {
     // ── Feedback ──────────────────────────────────────────────────
     in property <string> toast;
     in property <int> toast-serial;
+
+    // ── Store ─────────────────────────────────────────────────────
+    in property <bool> store-loading;
+    in property <string> store-error;
+    in property <[StoreItem]> store-items;
+    in property <int> store-tab;          // 0 best sellers, 1 new, 2 top rated, 3 wishlist, 4 search
+    in property <string> store-title: "Best sellers";
+    in property <string> store-subtitle;
+    in property <string> store-credits;   // "2 credits", or empty when unknown
+    in property <bool> store-has-more;
+    in-out property <string> store-query;
+    callback store-search(string);
+    callback store-pick-tab(int);
+    callback store-more();
+    callback store-open(string);
+
+    in property <StoreItem> product;
+    in property <bool> product-loading;
+    in property <string> product-description;
+    in property <string> product-eyebrow;
+    in property <[string]> product-tags;
+    in property <[string]> product-facts-keys;
+    in property <[string]> product-facts-values;
+    in property <string> product-error;
+    in property <bool> sample-playing;
+    in property <bool> buying;
+    callback product-sample();
+    callback product-wish();
+    callback product-buy(bool);           // true: with a credit
+    callback product-web();
+    callback product-library();
 }
