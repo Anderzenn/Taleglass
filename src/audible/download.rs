@@ -17,6 +17,7 @@ use super::api::{Api, License};
 use crate::library::db::Chapter;
 use crate::util::safe_name;
 
+#[derive(Clone)]
 pub struct Job {
     pub asin: String,
     pub title: String,
@@ -33,6 +34,9 @@ pub struct Job {
     pub keep_original: bool,
     /// How files are arranged inside `dest_dir`.
     pub layout: Layout,
+    /// For a title Audible sells in several parts: the parts' ASINs, in order. They're
+    /// downloaded one after the other and joined into one M4B.
+    pub parts: Vec<String>,
 }
 
 /// Folder layout for downloaded books.
@@ -76,7 +80,17 @@ impl Layout {
 
 pub enum Progress {
     Preparing,
-    Downloading { done: u64, total: u64 },
+    Downloading {
+        done: u64,
+        total: u64,
+    },
+    /// Part `part` (from 0) of `parts`.
+    DownloadingPart {
+        part: usize,
+        parts: usize,
+        done: u64,
+        total: u64,
+    },
     Converting,
 }
 
@@ -90,6 +104,16 @@ pub struct Done {
 const DOWNLOAD_UA: &str = "Audible/671 CFNetwork/1240.0.4 Darwin/20.6.0";
 
 pub fn run(api: &Api, job: &Job, cancel: Arc<AtomicBool>, mut progress: impl FnMut(Progress)) -> Result<Done> {
+    if job.parts.len() > 1 {
+        return run_parts(api, job, cancel, progress);
+    }
+    let one;
+    let job = if job.parts.len() == 1 {
+        one = Job { asin: job.parts[0].clone(), parts: Vec::new(), ..job.clone() };
+        &one
+    } else {
+        job
+    };
     progress(Progress::Preparing);
     let license = api.license(&job.asin)?;
     let chapters = api.chapters(&job.asin).unwrap_or_else(|e| {
@@ -140,6 +164,166 @@ pub fn run(api: &Api, job: &Job, cancel: Arc<AtomicBool>, mut progress: impl FnM
 
     let size = fs::metadata(&target).map(|m| m.len()).unwrap_or(0);
     Ok(Done { path: target, size, chapters, acr: license.acr })
+}
+
+/// A title sold in several parts: download and decrypt each part, then join them (without
+/// re-encoding) into one M4B with all the chapters in a row.
+fn run_parts(api: &Api, job: &Job, cancel: Arc<AtomicBool>, mut progress: impl FnMut(Progress)) -> Result<Done> {
+    progress(Progress::Preparing);
+    let (folder, base) = job.layout.place(&job.dest_dir, &job.authors, &job.series, &job.series_seq, &job.title);
+    fs::create_dir_all(&folder).with_context(|| format!("creating {}", folder.display()))?;
+    let target = folder.join(format!("{base}.m4b"));
+    let parts = job.parts.len();
+    let mut pieces: Vec<(PathBuf, Vec<Chapter>, i64)> = Vec::new();
+    let clean = |pieces: &[(PathBuf, Vec<Chapter>, i64)]| {
+        for (p, _, _) in pieces {
+            let _ = fs::remove_file(p);
+        }
+    };
+
+    for (i, asin) in job.parts.iter().enumerate() {
+        let step = (|| -> Result<(PathBuf, Vec<Chapter>, i64)> {
+            let license = api.license(asin)?;
+            let chapters = api.chapters(asin).unwrap_or_else(|e| {
+                log::warn!("no chapter list for {asin}: {e:#}");
+                Vec::new()
+            });
+            let ext = if license.key_iv.is_some() { "aaxc" } else { "mp4" };
+            let raw = job.tmp_dir.join(format!("{asin}.{ext}"));
+            download_file(&license, &raw, &cancel, &mut |p| match p {
+                Progress::Downloading { done, total } => {
+                    progress(Progress::DownloadingPart { part: i, parts, done, total })
+                }
+                other => progress(other),
+            })?;
+            let plain = job.tmp_dir.join(format!("{asin}.m4a"));
+            let result = decrypt(&raw, license.key_iv.as_ref(), &plain);
+            if job.keep_original && result.is_ok() {
+                let kept = folder.join(format!("{base} - Part {}.{ext}", i + 1));
+                if fs::rename(&raw, &kept).is_err() {
+                    let _ = fs::copy(&raw, &kept);
+                }
+                if let Some((k, iv)) = &license.key_iv {
+                    let voucher =
+                        serde_json::json!({ "content_license": { "license_response": { "key": k, "iv": iv } } });
+                    let _ = fs::write(folder.join(format!("{base} - Part {}.voucher", i + 1)), voucher.to_string());
+                }
+            }
+            let _ = fs::remove_file(&raw);
+            result?;
+            let length = crate::library::probe::probe(&plain)
+                .map(|p| p.duration_ms)
+                .ok()
+                .filter(|d| *d > 0)
+                .unwrap_or_else(|| chapters.last().map(|c| c.end_ms()).unwrap_or(0));
+            Ok((plain, chapters, length))
+        })();
+        match step {
+            Ok(piece) => pieces.push(piece),
+            Err(e) => {
+                clean(&pieces);
+                return Err(e.context(format!("part {} of {parts}", i + 1)));
+            }
+        }
+        if cancel.load(Ordering::SeqCst) {
+            clean(&pieces);
+            bail!("cancelled");
+        }
+    }
+
+    progress(Progress::Converting);
+    let chapters = join_chapters(&pieces.iter().map(|(_, c, l)| (c.clone(), *l)).collect::<Vec<_>>());
+    let list = job.tmp_dir.join(format!("{}.parts.txt", job.asin));
+    fs::write(&list, concat_list(pieces.iter().map(|(p, _, _)| p.as_path())))?;
+    let meta = job.tmp_dir.join(format!("{}.ffmeta", job.asin));
+    fs::write(&meta, ffmetadata(job, &chapters))?;
+    let partial = target.with_extension("m4b.part");
+    let result = join(&list, &meta, job.cover.as_deref(), &partial);
+    let _ = fs::remove_file(&meta);
+    let _ = fs::remove_file(&list);
+    clean(&pieces);
+    if let Err(e) = result {
+        let _ = fs::remove_file(&partial);
+        return Err(e);
+    }
+    fs::rename(&partial, &target)?;
+    let size = fs::metadata(&target).map(|m| m.len()).unwrap_or(0);
+    // Listening positions on Audible are kept per part, so a joined book isn't synced.
+    Ok(Done { path: target, size, chapters, acr: String::new() })
+}
+
+/// The chapters of every part, one after another. When the parts reuse chapter names
+/// ("Chapter 1" in each), they're told apart with the part number.
+fn join_chapters(parts: &[(Vec<Chapter>, i64)]) -> Vec<Chapter> {
+    let mut titles = std::collections::HashSet::new();
+    let repeats = parts.iter().flat_map(|(c, _)| c.iter()).any(|c| !titles.insert(c.title.clone()));
+    let mut out = Vec::new();
+    let mut offset = 0;
+    for (i, (chapters, length)) in parts.iter().enumerate() {
+        if chapters.is_empty() {
+            out.push(Chapter { title: format!("Part {}", i + 1), start_ms: offset, length_ms: *length, file: None });
+        }
+        for c in chapters {
+            let title = if repeats { format!("Part {} · {}", i + 1, c.title) } else { c.title.clone() };
+            let start = c.start_ms.min(*length);
+            let len = c.length_ms.min(length - start);
+            out.push(Chapter { title, start_ms: offset + start, length_ms: len, file: None });
+        }
+        offset += length;
+    }
+    out
+}
+
+/// The list of files for ffmpeg's concat reader, quoted so any file name works.
+fn concat_list<'a>(files: impl Iterator<Item = &'a Path>) -> String {
+    let mut text = String::from("ffconcat version 1.0\n");
+    for p in files {
+        text.push_str(&format!("file '{}'\n", p.display().to_string().replace('\'', "'\\''")));
+    }
+    text
+}
+
+/// Decrypt a downloaded part into a plain audio file, nothing else.
+fn decrypt(input: &Path, key_iv: Option<&(String, String)>, out: &Path) -> Result<()> {
+    let mut cmd = crate::util::command("ffmpeg");
+    cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y"]);
+    if let Some((key, iv)) = key_iv {
+        cmd.args(["-audible_key", key, "-audible_iv", iv]);
+    }
+    cmd.arg("-i").arg(input);
+    cmd.args(["-map", "0:a:0", "-c:a", "copy", "-map_chapters", "-1", "-f", "mp4"]).arg(out);
+    ffmpeg(cmd, "decrypt a part of the download")
+}
+
+/// Join the decrypted parts listed in `list` into one M4B with tags, chapters and the cover.
+fn join(list: &Path, meta: &Path, cover: Option<&Path>, out: &Path) -> Result<()> {
+    let mut cmd = crate::util::command("ffmpeg");
+    cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i"]).arg(list);
+    cmd.args(["-f", "ffmetadata", "-i"]).arg(meta);
+    let cover = cover.filter(|c| c.exists());
+    if let Some(c) = cover {
+        cmd.arg("-i").arg(c);
+    }
+    cmd.args(["-map", "0:a:0", "-c:a", "copy", "-map_metadata", "1", "-map_chapters", "1"]);
+    if cover.is_some() {
+        cmd.args(["-map", "2:v:0", "-c:v", "copy", "-disposition:v:0", "attached_pic"]);
+    }
+    cmd.args(["-movflags", "+faststart", "-f", "mp4"]).arg(out);
+    ffmpeg(cmd, "join the parts")
+}
+
+fn ffmpeg(mut cmd: std::process::Command, what: &str) -> Result<()> {
+    let output = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .output()
+        .context("could not run ffmpeg")?;
+    if !output.status.success() {
+        let msg = String::from_utf8_lossy(&output.stderr);
+        bail!("ffmpeg couldn't {what}: {}", msg.lines().last().unwrap_or("unknown error"));
+    }
+    Ok(())
 }
 
 fn download_file(license: &License, to: &Path, cancel: &AtomicBool, progress: &mut impl FnMut(Progress)) -> Result<()> {
@@ -275,6 +459,7 @@ mod tests {
             dest_dir: PathBuf::new(),
             tmp_dir: PathBuf::new(),
             layout: Layout::Author,
+            parts: Vec::new(),
             keep_original: false,
         };
         let ch = vec![Chapter { title: "One".into(), start_ms: 0, length_ms: 1500, file: None }];
@@ -332,6 +517,7 @@ mod tests {
             dest_dir: dir.clone(),
             tmp_dir: dir.clone(),
             layout: Layout::Author,
+            parts: Vec::new(),
             keep_original: false,
         };
         let chapters = vec![
@@ -351,5 +537,69 @@ mod tests {
         assert!(p.has_picture, "cover should be embedded");
         assert!((p.duration_ms - 3000).abs() < 200);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn joins_parts_into_one_book() {
+        if !crate::library::probe::ffmpeg_available() {
+            eprintln!("ffmpeg not installed; skipping");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("taleglass-join-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let mut pieces = Vec::new();
+        for (i, secs) in [(1, 3), (2, 2)] {
+            let raw = dir.join(format!("part{i}.mp4"));
+            let made = crate::util::command("ffmpeg")
+                .args(["-v", "error", "-y", "-f", "lavfi", "-i"])
+                .arg(format!("sine=frequency={}:duration={secs}", 300 * i))
+                .args(["-c:a", "aac", "-b:a", "32k", "-f", "mp4"])
+                .arg(&raw)
+                .status()
+                .unwrap();
+            assert!(made.success());
+            // An unencrypted part goes through the same step as an encrypted one.
+            let plain = dir.join(format!("it's part {i}.m4a"));
+            decrypt(&raw, None, &plain).unwrap();
+            let len = crate::library::probe::probe(&plain).unwrap().duration_ms;
+            let chapters = vec![
+                Chapter { title: "Chapter 1".into(), start_ms: 0, length_ms: 1000, file: None },
+                Chapter { title: "Chapter 2".into(), start_ms: 1000, length_ms: len - 1000, file: None },
+            ];
+            pieces.push((plain, chapters, len));
+        }
+        let chapters = join_chapters(&pieces.iter().map(|(_, c, l)| (c.clone(), *l)).collect::<Vec<_>>());
+        assert_eq!(chapters.len(), 4);
+        assert_eq!(chapters[2].title, "Part 2 · Chapter 1");
+        assert_eq!(chapters[2].start_ms, pieces[0].2);
+
+        let list = dir.join("list.txt");
+        fs::write(&list, concat_list(pieces.iter().map(|(p, _, _)| p.as_path()))).unwrap();
+        let job = Job {
+            asin: "JOINED".into(),
+            title: "Joined".into(),
+            authors: "A".into(),
+            narrators: String::new(),
+            series: String::new(),
+            series_seq: String::new(),
+            description: String::new(),
+            genres: String::new(),
+            release_date: String::new(),
+            cover: None,
+            dest_dir: dir.clone(),
+            tmp_dir: dir.clone(),
+            keep_original: false,
+            layout: Layout::Flat,
+            parts: vec!["P1".into(), "P2".into()],
+        };
+        let meta = dir.join("meta.txt");
+        fs::write(&meta, ffmetadata(&job, &chapters)).unwrap();
+        let out = dir.join("Joined.m4b");
+        join(&list, &meta, None, &out).unwrap();
+        let p = crate::library::probe::probe(&out).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+        assert!((p.duration_ms - 5000).abs() < 300, "joined length {}", p.duration_ms);
+        assert_eq!(p.chapters.len(), 4);
+        assert_eq!(p.chapters[3].title, "Part 2 · Chapter 2");
     }
 }

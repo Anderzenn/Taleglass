@@ -4,6 +4,7 @@ import { Theme, Icons, OsKind, Metrics } from "../theme.slint";
 import { Page, BookItem, GroupItem } from "../types.slint";
 import { AppState } from "../state.slint";
 import { Icon, Btn, IconBtn, Eyebrow, Glass, Bar, Scrubber, Cover, Field, Reveal } from "../components.slint";
+import { SpeedPicker } from "speed.slint";
 
 component NavItem inherits Rectangle {
     in property <string> icon;
@@ -35,14 +36,14 @@ component NavItem inherits Rectangle {
         padding-left: 12px;
         padding-right: 12px;
         spacing: 12px;
-        if has-swatch: Rectangle {
-            width: 18px;
-            Rectangle {
-                width: root.current || ta.has-hover ? 12px : 10px;
-                height: self.width;
-                border-radius: 3px;
-                background: root.swatch;
-                animate width { duration: 160ms; }
+        // Shelves and collections: their icon in their colour. Everything else: a plain icon.
+        if has-swatch: VerticalLayout {
+            alignment: center;
+            Icon {
+                data: root.icon;
+                tint: root.swatch;
+                size: root.current || ta.has-hover ? 18px : 17px;
+                animate size { duration: 160ms; }
             }
         }
         if !has-swatch: Icon {
@@ -75,6 +76,28 @@ component NavItem inherits Rectangle {
 }
 
 export component Sidebar inherits Glass {
+    pure function shelf-icon(name: string) -> string {
+        return name == "headphones" ? Icons.headphones
+            : name == "bookmark" ? Icons.bookmark
+            : name == "check" ? Icons.circle-check
+            : name == "rocket" ? Icons.rocket
+            : name == "sparkles" ? Icons.sparkles
+            : name == "search" ? Icons.search
+            : name == "moon" ? Icons.moon
+            : name == "heart" ? Icons.heart
+            : name == "user" ? Icons.user
+            : name == "smile" ? Icons.smile
+            : name == "landmark" ? Icons.landmark
+            : name == "compass" ? Icons.compass
+            : name == "briefcase" ? Icons.briefcase
+            : name == "lightbulb" ? Icons.lightbulb
+            : name == "flask" ? Icons.flask
+            : name == "sprout" ? Icons.sprout
+            : name == "star" ? Icons.star
+            : name == "mic" ? Icons.mic
+            : name == "book-open" ? Icons.book-open
+            : Icons.tag;
+    }
     private property <bool> adding;
     width: 240px;
     border-radius: 24px;
@@ -147,6 +170,7 @@ export component Sidebar inherits Glass {
         // Collections scroll on their own when there are many.
         Flickable {
             vertical-stretch: 1;
+            content-width: self.width;
             min-height: 0px;
             max-height: 100000px;
             VerticalLayout {
@@ -163,6 +187,7 @@ export component Sidebar inherits Glass {
                 }
                 for c in AppState.smart-collections: NavItem {
                     has-swatch: true;
+                    icon: root.shelf-icon(c.icon);
                     swatch: c.colour;
                     text: c.name;
                     light: true;
@@ -183,6 +208,7 @@ export component Sidebar inherits Glass {
                 }
                 for c in AppState.collections: NavItem {
                     has-swatch: true;
+                    icon: Icons.folder;
                     swatch: c.colour;
                     text: c.name;
                     light: true;
@@ -369,42 +395,55 @@ component BookGrid inherits Rectangle {
 component GroupCard inherits Rectangle {
     in property <GroupItem> group;
     callback clicked;
-    height: 88px;
-    border-radius: 20px;
+    height: 116px;
+    border-radius: 22px;
     background: ta.has-hover ? #1A1D28A0 : Theme.glass-soft;
     border-width: 1px;
-    border-color: Theme.line;
+    border-color: ta.has-hover ? Theme.line-strong : Theme.line;
+    animate background, border-color { duration: 180ms; }
     HorizontalLayout {
-        padding-left: 18px;
+        padding: 14px;
         padding-right: 18px;
-        spacing: 16px;
+        spacing: 18px;
+        // The first book's cover, with the next one peeking out behind it.
         Rectangle {
-            width: 60px;
-            height: 48px;
-            Rectangle {
-                x: 0;
-                y: 2px;
-                width: 44px;
-                height: 44px;
-                border-radius: 8px;
-                background: root.group.back-tint;
-            }
-            Rectangle {
-                x: 14px;
-                y: 0;
-                width: 46px;
-                height: 48px;
-                border-radius: 8px;
-                drop-shadow-blur: 12px;
-                drop-shadow-offset-x: -6px;
-                drop-shadow-color: #00000066;
-                background: root.group.front.tint;
+            width: root.group.count > 1 ? 114px : 88px;
+            height: 88px;
+            if root.group.count > 1: Rectangle {
+                x: 34px;
+                y: 4px;
+                width: 80px;
+                height: 80px;
+                border-radius: 10px;
+                background: root.group.back.tint;
+                opacity: 0.75;
                 Cover {
                     width: parent.width;
                     height: parent.height;
-                    border-radius: 8px;
-                    book: root.group.front;
+                    border-radius: 10px;
+                    book: root.group.back;
                     show-title: false;
+                }
+            }
+            Rectangle {
+                x: 0px;
+                y: ta.has-hover ? -2px : 0px;
+                width: 88px;
+                height: 88px;
+                border-radius: 12px;
+                drop-shadow-blur: ta.has-hover ? 20px : 14px;
+                drop-shadow-offset-x: 4px;
+                drop-shadow-offset-y: 4px;
+                drop-shadow-color: #00000088;
+                background: root.group.front.tint;
+                animate y, drop-shadow-blur { duration: 200ms; easing: ease-out; }
+                Cover {
+                    width: parent.width;
+                    height: parent.height;
+                    border-radius: 12px;
+                    book: root.group.front;
+                    title-size: 10px;
+                    inset: 8px;
                 }
             }
         }
@@ -413,7 +452,7 @@ component GroupCard inherits Rectangle {
             spacing: 6px;
             Text {
                 text: root.group.name;
-                font-size: 14px;
+                font-size: 15px;
                 font-weight: 500;
                 color: Theme.ink;
                 overflow: elide;
@@ -456,11 +495,11 @@ component GroupGrid inherits Rectangle {
     private property <int> cols: max(1, floor((self.width + gap) / (min-card + gap)));
     private property <length> card: (self.width - gap * (cols - 1)) / cols;
     private property <int> count: max-items > 0 ? min(groups.length, max-items) : groups.length;
-    height: ceil(count / cols) * (88px + gap) - (count > 0 ? gap : 0px);
+    height: ceil(count / cols) * (116px + gap) - (count > 0 ? gap : 0px);
     for g[i] in groups: GroupCard {
         visible: i < root.count;
         x: mod(i, root.cols) * (root.card + root.gap);
-        y: floor(i / root.cols) * (88px + root.gap);
+        y: floor(i / root.cols) * (116px + root.gap);
         width: root.card;
         group: g;
         clicked => {
@@ -624,20 +663,23 @@ component ContinueCard inherits Rectangle {
                     height: 22px;
                 }
                 for b in AppState.up-next: Rectangle {
-                    height: 56px;
+                    height: 70px;
                     HorizontalLayout {
-                        spacing: 12px;
-                        Rectangle {
-                            width: 44px;
-                            height: 44px;
-                            border-radius: 8px;
-                            background: b.tint;
-                            Cover {
-                                width: parent.width;
-                                height: parent.height;
-                                border-radius: 8px;
-                                book: b;
-                                show-title: false;
+                        spacing: 14px;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 60px;
+                                height: 60px;
+                                border-radius: 10px;
+                                background: b.tint;
+                                Cover {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    border-radius: 10px;
+                                    book: b;
+                                    show-title: false;
+                                }
                             }
                         }
                         VerticalLayout {
@@ -727,6 +769,7 @@ component WelcomeCard inherits Rectangle {
 }
 
 export component HomeView inherits Flickable {
+    content-width: self.width;
     // Fill the space the window gives, whatever the content's own height.
     min-height: 0px;
     max-width: 100000px;
@@ -856,6 +899,7 @@ component SortPicker inherits Rectangle {
 }
 
 export component ShelfView inherits Flickable {
+    content-width: self.width;
     // Fill the space the window gives, whatever the content's own height.
     min-height: 0px;
     max-width: 100000px;
@@ -911,6 +955,7 @@ export component ShelfView inherits Flickable {
 }
 
 export component GroupsView inherits Flickable {
+    content-width: self.width;
     // Fill the space the window gives, whatever the content's own height.
     min-height: 0px;
     max-width: 100000px;
@@ -949,7 +994,7 @@ export component MiniPlayer inherits Rectangle {
     callback show-outputs(length, length);
     private property <bool> roomy: Metrics.window-width > 1100px;
     private property <bool> narrow: Metrics.window-width < 900px;
-    height: 84px;
+    height: 96px;
     border-radius: 24px;
     background: Theme.glass-bar;
     border-width: 1px;
@@ -981,23 +1026,25 @@ export component MiniPlayer inherits Rectangle {
 
         // Now playing
         info := Rectangle {
-            width: roomy ? 300px : narrow ? 180px : 230px;
+            width: roomy ? 320px : narrow ? 200px : 250px;
             HorizontalLayout {
                 spacing: 12px;
                 VerticalLayout {
                     alignment: center;
                     Rectangle {
-                        width: 56px;
-                        height: 56px;
-                        border-radius: 12px;
+                        width: 72px;
+                        height: 72px;
+                        border-radius: 14px;
                         background: AppState.current.tint;
                         drop-shadow-blur: 16px;
                         drop-shadow-offset-y: 6px;
                         drop-shadow-color: #00000080;
+                        transform-scale: info-ta.has-hover ? 1.04 : 1;
+                        animate transform-scale { duration: 180ms; easing: ease-out; }
                         Cover {
                             width: parent.width;
                             height: parent.height;
-                            border-radius: 12px;
+                            border-radius: 14px;
                             book: AppState.current;
                             show-title: false;
                         }
@@ -1161,24 +1208,8 @@ export component MiniPlayer inherits Rectangle {
                         spacing: 0px;
                         VerticalLayout {
                             alignment: center;
-                            Rectangle {
-                                height: 32px;
-                                width: speed-t.preferred-width + 20px;
-                                border-radius: 16px;
-                                background: speed-ta.has-hover ? #FFFFFF14 : transparent;
-                                animate background { duration: 150ms; }
-                                speed-t := Text {
-                                    text: AppState.speed-label;
-                                    font-family: Theme.mono;
-                                    font-size: 12px;
-                                    color: AppState.speed-label == "1.0×" ? Theme.ink-3 : Theme.accent;
-                                }
-                                speed-ta := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => {
-                                        AppState.cycle-speed();
-                                    }
-                                }
+                            SpeedPicker {
+                                h: 32px;
                             }
                         }
                         VerticalLayout {

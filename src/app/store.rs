@@ -30,7 +30,7 @@ pub struct Store {
     wished: HashSet<String>,
     wishlist_read: bool,
     /// Titles bought in this session, until the library sync brings them in.
-    bought: HashSet<String>,
+    pub(super) bought: HashSet<String>,
     credits: Option<f32>,
     /// The title on the product page.
     product: Option<Product>,
@@ -527,6 +527,7 @@ impl App {
                 match result {
                     Ok(()) => {
                         a.store.bought.insert(p.asin.clone());
+                        a.purchase_retries = 0;
                         if credits.is_some() {
                             a.store.credits = credits;
                         }
@@ -562,6 +563,7 @@ impl App {
                 match result {
                     Ok(()) => {
                         a.store.bought.insert(p.asin.clone());
+                        a.purchase_retries = 0;
                         a.store_update_rows(Some(&p.asin));
                         a.toast(&format!("Added “{}” to your library.", p.title));
                         a.start_sync(false);

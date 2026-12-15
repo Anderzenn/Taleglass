@@ -1,0 +1,137 @@
+// The speed control: shows the current speed, and hovering it opens the list of speeds
+// above it. Click one to pick it. Used in the player bar and the mini player.
+
+import { Theme, Icons } from "../theme.slint";
+import { AppState } from "../state.slint";
+import { Icon } from "../components.slint";
+
+export component SpeedPicker inherits Rectangle {
+    in property <length> h: 32px;
+    in property <bool> show-icon;
+    in property <bool> glass;
+    private property <length> item-h: 34px;
+    private property <length> menu-w: 132px;
+    private property <length> gap: 10px;
+    private property <length> menu-h: AppState.speeds.length * item-h + 12px;
+    private property <bool> hovering: pill.has-hover || menu-ta.has-hover;
+    private property <bool> open;
+    private property <int> hot: !menu-ta.has-hover ? -1
+        : Math.floor((menu-ta.mouse-y - 6px) / item-h);
+
+    height: h;
+    width: row.preferred-width + 24px;
+    border-radius: h / 2;
+    background: root.open || pill.has-hover ? #FFFFFF1A : glass ? #FFFFFF12 : transparent;
+    border-width: glass ? 1px : 0px;
+    border-color: #FFFFFF24;
+    animate background { duration: 150ms; }
+    accessible-role: button;
+    accessible-label: "Playback speed " + AppState.speed-label;
+
+    changed hovering => {
+        if (self.hovering) {
+            self.open = true;
+        }
+    }
+    // Close a moment after the pointer leaves, so moving from the button to the list is easy.
+    Timer {
+        interval: 220ms;
+        running: root.open && !root.hovering;
+        triggered => {
+            root.open = false;
+        }
+    }
+
+    row := HorizontalLayout {
+        alignment: center;
+        spacing: 6px;
+        if root.show-icon: VerticalLayout {
+            alignment: center;
+            Icon {
+                data: Icons.gauge;
+                size: 15px;
+                tint: Theme.ink-2;
+            }
+        }
+        Text {
+            text: AppState.speed-label;
+            font-family: Theme.mono;
+            font-size: 12px;
+            color: AppState.speed-label == "1.0×" ? Theme.ink-2 : Theme.accent;
+            vertical-alignment: center;
+        }
+    }
+    pill := TouchArea {
+        mouse-cursor: pointer;
+        // Touchpads and touch screens: a click opens it too.
+        clicked => {
+            root.open = !root.open;
+        }
+    }
+
+    // The list, above the button.
+    menu := Rectangle {
+        x: (root.width - root.menu-w) / 2;
+        y: -root.menu-h - root.gap;
+        width: root.menu-w;
+        height: root.menu-h;
+        border-radius: 16px;
+        background: #1A1C24F8;
+        border-width: 1px;
+        border-color: Theme.line-strong;
+        drop-shadow-blur: 30px;
+        drop-shadow-offset-y: 10px;
+        drop-shadow-color: #000000A0;
+        opacity: root.open ? 1 : 0;
+        visible: self.opacity > 0.01;
+        transform-scale: root.open ? 1 : 0.94;
+        transform-origin: { x: self.width / 2, y: self.height };
+        animate opacity { duration: 140ms; easing: ease-out; }
+        animate transform-scale { duration: 180ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+        for s[i] in AppState.speeds: Rectangle {
+            x: 6px;
+            y: 6px + i * root.item-h;
+            width: parent.width - 12px;
+            height: root.item-h;
+            border-radius: 10px;
+            background: root.hot == i ? #FFFFFF14 : transparent;
+            animate background { duration: 100ms; }
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 10px;
+                Text {
+                    text: s.label;
+                    font-family: Theme.mono;
+                    font-size: 13px;
+                    color: s.selected ? Theme.accent : Theme.ink-2;
+                    font-weight: s.selected ? 600 : 400;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                if s.selected: VerticalLayout {
+                    alignment: center;
+                    Icon {
+                        data: Icons.check;
+                        size: 14px;
+                        tint: Theme.accent;
+                    }
+                }
+            }
+        }
+    }
+    // One touch area over the list and the gap below it, so the list stays open on the way up.
+    menu-ta := TouchArea {
+        x: menu.x;
+        y: menu.y;
+        width: menu.width;
+        height: root.menu-h + root.gap;
+        enabled: root.open;
+        mouse-cursor: pointer;
+        clicked => {
+            if (root.hot >= 0 && root.hot < AppState.speeds.length) {
+                AppState.pick-speed(root.hot);
+                root.open = false;
+            }
+        }
+    }
+}

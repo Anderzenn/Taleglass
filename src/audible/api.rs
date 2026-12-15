@@ -40,6 +40,9 @@ pub struct RemoteBook {
     pub cover_url: String,
     pub finished: bool,
     pub percent_complete: f32,
+    /// For a title Audible sells in several parts: the parts' ASINs, in order. Downloading the
+    /// book fetches every part and joins them into one file.
+    pub parts: Vec<String>,
 }
 
 /// Where Audible thinks a book was last listened to.
@@ -53,6 +56,69 @@ pub struct LastPosition {
 const LIBRARY_GROUPS: &str = "contributors,media,product_attrs,product_desc,product_details,product_extended_attrs,series,category_ladders,is_finished,percent_complete,relationships";
 
 /// Parent titles whose parts or episodes are separate items.
+/// For one part of a multi-part title: the title's ASIN and the part's place in it.
+fn component_parent(it: &Value) -> Option<(String, i64)> {
+    it["relationships"].as_array()?.iter().find_map(|r| {
+        let is_parent = r["relationship_to_product"].as_str() == Some("parent");
+        let is_part = r["relationship_type"].as_str() == Some("component");
+        if !(is_parent && is_part) {
+            return None;
+        }
+        let sort = r["sort"].as_str().and_then(|s| s.parse().ok()).or(r["sort"].as_i64()).unwrap_or(0);
+        Some((r["asin"].as_str()?.to_string(), sort))
+    })
+}
+
+/// "The Silmarillion, Part 2" → "The Silmarillion". Titles without a part number stay as they are.
+pub fn strip_part(title: &str) -> String {
+    let lower = title.to_lowercase();
+    if let Some(i) = lower.rfind("part ") {
+        let rest = lower[i + 5..].trim_end_matches(')').trim();
+        let number = rest.split(" of ").next().unwrap_or("");
+        let is_number = !number.is_empty()
+            && (number.chars().all(|c| c.is_ascii_digit())
+                || ["one", "two", "three", "four", "five", "six"].contains(&number));
+        if is_number && i > 0 {
+            let head = title[..i].trim_end_matches(|c: char| c.is_whitespace() || ",:-–—(".contains(c));
+            if !head.is_empty() {
+                return head.to_string();
+            }
+        }
+    }
+    title.to_string()
+}
+
+/// One book made of the parts Audible sells a title in.
+fn merge_parts(parent: Option<RemoteBook>, mut parts: Vec<(i64, RemoteBook)>) -> Option<RemoteBook> {
+    parts.sort_by_key(|(sort, _)| *sort);
+    parts.dedup_by(|a, b| a.1.asin == b.1.asin);
+    let first = parts.first().map(|p| p.1.clone());
+    let mut book = parent.or_else(|| {
+        let mut b = first.clone()?;
+        b.title = strip_part(&b.title);
+        b.asin = String::new();
+        Some(b)
+    })?;
+    let total: i64 = parts.iter().map(|p| p.1.duration_ms).sum();
+    book.duration_ms = book.duration_ms.max(total);
+    if let Some(f) = &first {
+        for (field, from) in [
+            (&mut book.authors, &f.authors),
+            (&mut book.narrators, &f.narrators),
+            (&mut book.cover_url, &f.cover_url),
+            (&mut book.description, &f.description),
+            (&mut book.genres, &f.genres),
+        ] {
+            if field.is_empty() {
+                *field = from.clone();
+            }
+        }
+    }
+    book.finished = !parts.is_empty() && parts.iter().all(|p| p.1.finished);
+    book.parts = parts.into_iter().map(|p| p.1.asin).collect();
+    Some(book)
+}
+
 fn has_children(it: &Value) -> bool {
     matches!(it["content_delivery_type"].as_str(), Some("PodcastParent") | Some("MultiPartBook") | Some("Periodical"))
 }
@@ -135,6 +201,8 @@ impl Api {
     pub fn library(&self) -> Result<Vec<RemoteBook>> {
         let mut out = Vec::new();
         let mut parents = Vec::new();
+        // Parts of multi-part titles, by the title's ASIN.
+        let mut parts: std::collections::HashMap<String, Vec<(i64, RemoteBook)>> = Default::default();
         for page in 1..=50 {
             let path = format!(
                 "/1.0/library?num_results=1000&page={page}&response_groups={LIBRARY_GROUPS}&image_sizes=500,1024"
@@ -145,6 +213,10 @@ impl Api {
             for it in items {
                 if has_children(&it) {
                     parents.push(it);
+                } else if let Some((parent, sort)) = component_parent(&it) {
+                    if let Some(b) = parse_item(&it) {
+                        parts.entry(parent).or_default().push((sort, b));
+                    }
                 } else if let Some(b) = parse_item(&it) {
                     out.push(b);
                 }
@@ -155,9 +227,35 @@ impl Api {
         }
         let known: std::collections::HashSet<String> = out.iter().map(|b| b.asin.clone()).collect();
         for parent in parents {
-            match self.children(&parent) {
-                Ok(children) => out.extend(children.into_iter().filter(|c| !known.contains(&c.asin))),
-                Err(e) => log::warn!("parts of {}: {e:#}", parent["asin"].as_str().unwrap_or("?")),
+            let asin = parent["asin"].as_str().unwrap_or_default().to_string();
+            let podcast = parent["content_delivery_type"].as_str() == Some("PodcastParent");
+            let children = match self.children(&parent) {
+                Ok(c) => c,
+                Err(e) => {
+                    log::warn!("parts of {asin}: {e:#}");
+                    Vec::new()
+                }
+            };
+            if podcast {
+                // Podcast episodes stay separate, grouped as a series under the podcast's name.
+                out.extend(children.into_iter().filter(|c| !known.contains(&c.asin)));
+                continue;
+            }
+            let mut list = parts.remove(&asin).unwrap_or_default();
+            for (i, c) in children.into_iter().enumerate() {
+                if !list.iter().any(|(_, p)| p.asin == c.asin) {
+                    list.push((i as i64 + 1, c));
+                }
+            }
+            if let Some(b) = merge_parts(parse_item(&parent), list) {
+                out.push(b);
+            }
+        }
+        // Parts whose title wasn't listed itself: still one book, named after the parts.
+        for (asin, list) in parts {
+            if let Some(mut b) = merge_parts(None, list) {
+                b.asin = asin;
+                out.push(b);
             }
         }
         Ok(out)
@@ -385,6 +483,7 @@ fn parse_item(it: &Value) -> Option<RemoteBook> {
         cover_url: cover,
         finished: it["is_finished"].as_bool().unwrap_or(false),
         percent_complete: it["percent_complete"].as_f64().unwrap_or(0.0) as f32,
+        parts: Vec::new(),
     })
 }
 
@@ -470,6 +569,37 @@ mod tests {
         assert!(b.finished);
         assert!(has_children(&json!({"asin": "P", "content_delivery_type": "PodcastParent"})));
         assert!(!has_children(&v));
+    }
+
+    #[test]
+    fn joins_the_parts_of_a_title() {
+        assert_eq!(strip_part("The Silmarillion, Part 2"), "The Silmarillion");
+        assert_eq!(strip_part("The Silmarillion Part 1"), "The Silmarillion");
+        assert_eq!(strip_part("Shogun (Part 2 of 3)"), "Shogun");
+        assert_eq!(strip_part("Part 1"), "Part 1");
+        assert_eq!(strip_part("The Fellowship of the Ring"), "The Fellowship of the Ring");
+        assert_eq!(strip_part("Party Games"), "Party Games");
+        let part = |asin: &str, title: &str, sort: i64| {
+            json!({"asin": asin, "title": title, "runtime_length_min": 60,
+                   "authors": [{"name": "J. R. R. Tolkien"}],
+                   "relationships": [{"asin": "SILM", "relationship_to_product": "parent",
+                                      "relationship_type": "component", "sort": sort.to_string()},
+                                     {"asin": "SER", "relationship_to_product": "parent",
+                                      "relationship_type": "series", "sort": "9"}]})
+        };
+        let p2 = part("P2", "The Silmarillion, Part 2", 2);
+        let p1 = part("P1", "The Silmarillion, Part 1", 1);
+        assert_eq!(component_parent(&p1), Some(("SILM".to_string(), 1)));
+        assert_eq!(
+            component_parent(&json!({"asin": "X", "relationships": [
+            {"asin": "SER", "relationship_to_product": "parent", "relationship_type": "series"}]})),
+            None
+        );
+        let list = vec![(2, parse_item(&p2).unwrap()), (1, parse_item(&p1).unwrap())];
+        let b = merge_parts(None, list).unwrap();
+        assert_eq!(b.title, "The Silmarillion");
+        assert_eq!(b.parts, vec!["P1", "P2"]);
+        assert_eq!(b.duration_ms, 120 * 60_000);
     }
 
     #[test]

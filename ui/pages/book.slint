@@ -95,6 +95,8 @@ component MiniShelf inherits Rectangle {
 export component BookView inherits Flickable {
     // Take whatever space the window has; never ask the window to shrink.
     min-height: 0px;
+    // Scroll up and down only.
+    content-width: self.width;
     max-width: 100000px;
     max-height: 100000px;
     callback show-collections(length, length);
@@ -299,17 +301,38 @@ export component BookView inherits Flickable {
                     }
                     if AppState.detail-description != "": VerticalLayout {
                         padding-top: 10px;
-                        spacing: 4px;
-                        Text {
+                        spacing: 6px;
+                        // Long descriptions show three lines (clipped, so they can't spill over what
+                        // comes below) until "Read more".
+                        if !AppState.detail-description-long || root.read-more: Text {
                             max-width: 680px;
                             text: AppState.detail-description;
                             font-size: 15px;
                             color: Theme.ink-2;
                             wrap: word-wrap;
-                            overflow: elide;
-                            max-height: root.read-more ? 2000px : 72px;
                         }
-                        HorizontalLayout {
+                        if AppState.detail-description-long && !root.read-more: Rectangle {
+                            max-width: 680px;
+                            height: 66px;
+                            clip: true;
+                            Text {
+                                x: 0px;
+                                y: 0px;
+                                width: parent.width;
+                                text: AppState.detail-description;
+                                font-size: 15px;
+                                color: Theme.ink-2;
+                                wrap: word-wrap;
+                                vertical-alignment: top;
+                            }
+                            // Fade out the last line.
+                            Rectangle {
+                                y: parent.height - 24px;
+                                height: 24px;
+                                background: @linear-gradient(180deg, #12101400 0%, #121014 100%);
+                            }
+                        }
+                        if AppState.detail-description-long: HorizontalLayout {
                             alignment: start;
                             Text {
                                 text: root.read-more ? "Show less" : "Read more";

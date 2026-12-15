@@ -264,6 +264,7 @@ component SidePanel inherits Rectangle {
         }
         if AppState.player-tab == 0: Flickable {
             vertical-stretch: 1;
+            content-width: self.width;
             min-height: 200px;
             // Keep the current chapter in view.
             property <int> current: AppState.chapter-index;
@@ -289,6 +290,7 @@ component SidePanel inherits Rectangle {
         }
         if AppState.player-tab == 1: Flickable {
             vertical-stretch: 1;
+            content-width: self.width;
             min-height: 200px;
             VerticalLayout {
                 spacing: 2px;
@@ -309,6 +311,7 @@ component SidePanel inherits Rectangle {
         }
         if AppState.player-tab == 2: Flickable {
             vertical-stretch: 1;
+            content-width: self.width;
             min-height: 200px;
             VerticalLayout {
                 spacing: 14px;
@@ -595,6 +598,9 @@ export component PlayerView inherits Rectangle {
                     HorizontalLayout {
                         padding-left: 8px;
                         padding-right: 8px;
+                        // Centre the 36 px buttons in the 52 px strip (layouts top-align fixed heights).
+                        padding-top: 8px;
+                        padding-bottom: 8px;
                         spacing: 14px;
                         HorizontalLayout {
                             spacing: 2px;

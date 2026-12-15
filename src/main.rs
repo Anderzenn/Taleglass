@@ -29,7 +29,13 @@ fn main() -> Result<()> {
     let main = MainWindow::new()?;
     let compact = CompactWindow::new()?;
 
-    let platform = if cfg!(target_os = "macos") {
+    // Debug builds can borrow another system's look, for checking it: TALEGLASS_LOOK=windows|macos.
+    let look = if cfg!(debug_assertions) { std::env::var("TALEGLASS_LOOK").unwrap_or_default() } else { String::new() };
+    let platform = if look == "macos" {
+        OsKind::Macos
+    } else if look == "windows" {
+        OsKind::Windows
+    } else if cfg!(target_os = "macos") {
         OsKind::Macos
     } else if cfg!(target_os = "windows") {
         OsKind::Windows

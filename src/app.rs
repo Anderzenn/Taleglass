@@ -142,6 +142,12 @@ pub struct App {
     prev_played: i64,
     store: store::Store,
     updates: updates::Updates,
+    /// Another sync was asked for while one was running.
+    sync_again: bool,
+    last_sync: Option<Instant>,
+    /// When to look again for titles just bought that Audible hasn't listed yet.
+    next_sync_at: Option<Instant>,
+    purchase_retries: u32,
     started_at: Instant,
 }
 
@@ -195,6 +201,10 @@ impl App {
             prev_played: 0,
             store: store::Store::default(),
             updates: updates::Updates::default(),
+            sync_again: false,
+            last_sync: None,
+            next_sync_at: None,
+            purchase_retries: 0,
             started_at: Instant::now(),
             ffmpeg_ok,
         };
@@ -405,7 +415,11 @@ impl App {
     fn smart_collections(&self) -> Vec<SmartCollection> {
         let count = |key: &str| self.books.iter().filter(|b| smart_matches(key, b)).count();
         let mut out = Vec::new();
-        for (key, colour) in [("listening", "#FFB46B"), ("not-started", "#8FA8FF"), ("finished", "#6FD3B4")] {
+        for (key, colour, icon) in [
+            ("listening", "#FFB46B", "headphones"),
+            ("not-started", "#8FA8FF", "bookmark"),
+            ("finished", "#6FD3B4", "check"),
+        ] {
             let n = count(key);
             if n > 0 {
                 out.push(SmartCollection {
@@ -413,6 +427,7 @@ impl App {
                     name: smart_name(key).into(),
                     colour: parse_hex(colour).unwrap_or_default(),
                     count: n as i32,
+                    icon: icon.into(),
                 });
             }
         }
@@ -425,12 +440,13 @@ impl App {
         let mut genres: Vec<(&str, usize)> = genres.into_iter().filter(|(_, n)| *n >= 2).collect();
         genres.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
         for (g, n) in genres.into_iter().take(8) {
-            let sw = art::swatch_for(g);
+            let (icon, colour) = genre_icon(g);
             out.push(SmartCollection {
                 key: format!("genre:{g}").into(),
                 name: g.into(),
-                colour: slint::Color::from_rgb_u8(sw.glow.0, sw.glow.1, sw.glow.2),
+                colour: parse_hex(colour).unwrap_or_default(),
                 count: n as i32,
+                icon: icon.into(),
             });
         }
         out
@@ -468,7 +484,7 @@ impl App {
             let detail = format!("Book {seq} of {} · {}", books.len(), front.first_author());
             let segments: Vec<f32> = books.iter().map(|b| b.progress()).collect();
             let front_item = self.item(&front);
-            let back_tint = back.map(|b| self.item(&b).tint).unwrap_or_else(|| front_item.tint.darker(0.3));
+            let back = back.map(|b| self.item(&b)).unwrap_or_default();
             groups.push((
                 last_played,
                 GroupItem {
@@ -477,7 +493,7 @@ impl App {
                     detail: detail.into(),
                     count: books.len() as i32,
                     front: front_item,
-                    back_tint,
+                    back,
                     segments: model(segments),
                 },
             ));
@@ -504,7 +520,7 @@ impl App {
         list.into_iter()
             .map(|(name, books)| {
                 let front = self.item(&books[0]);
-                let back_tint = books.get(1).map(|b| self.item(b).tint).unwrap_or_else(|| front.tint.darker(0.3));
+                let back = books.get(1).map(|b| self.item(b)).unwrap_or_default();
                 let total: i64 = books.iter().map(|b| b.duration_ms).sum();
                 let n = books.len();
                 GroupItem {
@@ -513,7 +529,7 @@ impl App {
                     detail: format!("{n} {} · {}", if n == 1 { "book" } else { "books" }, length(total)).into(),
                     count: n as i32,
                     front,
-                    back_tint,
+                    back,
                     segments: model(Vec::new()),
                 }
             })
@@ -799,6 +815,7 @@ impl App {
         st.set_breadcrumb(crumb.into());
         st.set_detail_eyebrow(series_label(&b).replace(", Book", " · Book").to_uppercase().into());
         st.set_detail_description(b.description.clone().into());
+        st.set_detail_description_long(b.description.chars().count() > 220 || b.description.lines().count() > 3);
         st.set_detail_tags(model(tags));
         st.set_detail_file(file_label.into());
         st.set_detail_length(length(b.duration_ms).into());
@@ -1120,6 +1137,7 @@ impl App {
     pub fn tick(&mut self) {
         self.update_tray();
         self.tick_updates();
+        self.tick_sync();
         if let Some(t) = self.toast_until {
             if Instant::now() >= t {
                 self.toast_until = None;
@@ -1788,6 +1806,7 @@ impl App {
             let result = auth::finish_login(&audible::api::agent(), &pending, &pasted);
             post(move |a| {
                 a.syncing = false;
+                a.last_sync = Some(Instant::now());
                 match result {
                     Ok(creds) => {
                         if let Err(e) = creds.save(&a.paths.audible_file()) {
@@ -1841,6 +1860,7 @@ impl App {
 
     fn start_sync(&mut self, announce: bool) {
         if self.syncing {
+            self.sync_again = true;
             return;
         }
         let Some(creds) = self.audible.clone() else { return };
@@ -1891,8 +1911,42 @@ impl App {
                     }
                 }
                 a.refresh_settings();
+                a.plan_next_sync();
             });
         });
+    }
+
+    /// After a sync: run the one asked for meanwhile, or, while a title bought here hasn't shown
+    /// up in the library yet (Audible can take a little while to list it), look again soon.
+    fn plan_next_sync(&mut self) {
+        if std::mem::take(&mut self.sync_again) {
+            self.start_sync(false);
+            return;
+        }
+        let waiting = self.store.bought.iter().any(|asin| !self.books.iter().any(|b| b.asin.as_deref() == Some(asin)));
+        if waiting && self.purchase_retries < 8 {
+            const WAIT: [u64; 8] = [5, 10, 15, 30, 30, 60, 120, 300];
+            let secs = WAIT[self.purchase_retries as usize];
+            self.purchase_retries += 1;
+            self.next_sync_at = Some(Instant::now() + Duration::from_secs(secs));
+        } else {
+            self.purchase_retries = 0;
+            self.next_sync_at = None;
+        }
+    }
+
+    /// Called from `tick`: the follow-up syncs after buying, and one every half hour so titles
+    /// bought elsewhere (the phone app, the website) turn up without asking.
+    fn tick_sync(&mut self) {
+        if self.syncing || self.audible.is_none() {
+            return;
+        }
+        if self.next_sync_at.is_some_and(|t| Instant::now() >= t) {
+            self.next_sync_at = None;
+            self.start_sync(false);
+        } else if self.last_sync.is_some_and(|t| t.elapsed() > Duration::from_secs(30 * 60)) {
+            self.start_sync(false);
+        }
     }
 
     fn start_download(&mut self, id: i64) {
@@ -1910,7 +1964,7 @@ impl App {
         let Some(b) = self.book(id).cloned() else { return };
         let Some(asin) = b.asin.clone() else { return };
         let job = download::Job {
-            asin,
+            asin: asin.clone(),
             title: b.title.clone(),
             authors: b.authors.clone(),
             narrators: b.narrators.clone(),
@@ -1924,6 +1978,7 @@ impl App {
             tmp_dir: self.paths.tmp_dir(),
             keep_original: self.settings.keep_original,
             layout: download::Layout::from_index(self.settings.file_layout),
+            parts: self.db.parts(&asin).unwrap_or_default(),
         };
         let cancel = Arc::new(AtomicBool::new(false));
         self.downloads.insert(id, Dl { progress: 0.0, label: "Getting ready…".into(), cancel: cancel.clone() });
@@ -1942,6 +1997,11 @@ impl App {
                             format!("Downloading · {}", util::bytes(done))
                         };
                         (f * 0.95, label)
+                    }
+                    download::Progress::DownloadingPart { part, parts, done, total } => {
+                        let f = if total > 0 { done as f32 / total as f32 } else { 0.0 };
+                        let overall = (part as f32 + f) / parts as f32;
+                        (overall * 0.95, format!("Part {} of {parts} · {}%", part + 1, (f * 100.0) as i32))
                     }
                     download::Progress::Converting => (0.97, "Saving as M4B…".to_string()),
                 };
@@ -2374,7 +2434,20 @@ fn sync_library(creds: auth::Credentials, db_path: &Path, covers: &Path, positio
             scan::apply_colours(&mut b);
         }
         db.save_book(&b)?;
-        if is_new {
+        db.set_parts(&r.asin, &r.parts)?;
+        // Earlier versions listed each part as a book of its own. Those entries go, unless the
+        // part was downloaded: then the file stays in the library until it's removed.
+        let mut had_parts = false;
+        for part in &r.parts {
+            if let Some(old) = db.book_by_asin(part)? {
+                had_parts = true;
+                if !old.on_disk() {
+                    db.delete_book(old.id)?;
+                }
+            }
+        }
+        // Not new to the person if its parts were already listed.
+        if is_new && !had_parts {
             added.push(r.asin.clone());
         }
     }
@@ -2647,6 +2720,47 @@ fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
 
 fn gib(bytes: u64) -> f64 {
     bytes as f64 / (1024.0 * 1024.0 * 1024.0)
+}
+
+/// An icon and a colour for a genre shelf, picked from words in Audible's genre names.
+fn genre_icon(genre: &str) -> (&'static str, &'static str) {
+    let g = genre.to_lowercase();
+    let has = |words: &[&str]| words.iter().any(|w| g.contains(w));
+    if has(&["science fiction", "sci-fi", "space"]) {
+        ("rocket", "#7FB2FF")
+    } else if has(&["fantasy", "myth", "dragon", "magic", "fairy", "paranormal", "spiritual", "religio"]) {
+        ("sparkles", "#C49BFF")
+    } else if has(&["mystery", "thriller", "suspense", "crime", "detective"]) {
+        ("search", "#8FA8FF")
+    } else if has(&["horror"]) {
+        ("moon", "#B0B6C8")
+    } else if has(&["romance", "love", "relationship"]) {
+        ("heart", "#FF8FA8")
+    } else if has(&["biograph", "memoir"]) {
+        ("user", "#F2C38B")
+    } else if has(&["comedy", "humour", "humor", "funny"]) {
+        ("smile", "#FFD36B")
+    } else if has(&["history", "historical", "politic", "social", "law", "war"]) {
+        ("landmark", "#D9A77A")
+    } else if has(&["adventure", "action", "travel", "sport", "outdoor"]) {
+        ("compass", "#6FD3B4")
+    } else if has(&["business", "career", "money", "finance", "economic"]) {
+        ("briefcase", "#9AC7E0")
+    } else if has(&["self", "health", "wellness", "psycholog", "personal", "parenting"]) {
+        ("lightbulb", "#FFE08A")
+    } else if has(&["science", "technology", "engineering", "math", "nature"]) {
+        ("flask", "#7FDBD0")
+    } else if has(&["growing up", "teen", "young adult"]) {
+        ("sprout", "#93D98B")
+    } else if has(&["children", "kids", "chapter book", "picture book", "early reader"]) {
+        ("star", "#FFC46B")
+    } else if has(&["podcast"]) {
+        ("mic", "#FF9F7A")
+    } else if has(&["literature", "fiction", "classic", "poetry", "drama", "education", "language"]) {
+        ("book-open", "#E8B28A")
+    } else {
+        ("tag", "#A9B4C8")
+    }
 }
 
 fn smart_matches(key: &str, b: &Book) -> bool {

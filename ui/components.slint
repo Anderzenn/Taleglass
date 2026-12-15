@@ -222,6 +222,8 @@ export component Chip inherits Rectangle {
             font-size: 12px;
             color: ink;
             vertical-alignment: center;
+            overflow: elide;
+            max-width: 220px;
         }
     }
 }
@@ -653,14 +655,16 @@ export component CaptionButtons inherits HorizontalLayout {
     callback minimize();
     callback maximize();
     in property <bool> maximized;
-    spacing: Theme.platform == OsKind.windows ? 0px : 4px;
+    spacing: Theme.platform == OsKind.windows ? 2px : 4px;
     alignment: end;
     for kind[i] in [0, 1, 2]: Rectangle {
         private property <string> glyph: kind == 0 ? Icons.minus : kind == 1 ? Icons.square : Icons.close;
-        width: Theme.platform == OsKind.windows ? 46px : 40px;
-        height: Theme.platform == OsKind.windows ? 56px : 40px;
-        border-radius: Theme.platform == OsKind.windows ? 0px : 20px;
+        width: Theme.platform == OsKind.windows ? 40px : 40px;
+        // On Windows: compact 40 × 32 buttons, centred in the title bar like the other controls.
+        height: Theme.platform == OsKind.windows ? 32px : 40px;
+        border-radius: Theme.platform == OsKind.windows ? 8px : 20px;
         background: Theme.platform == OsKind.windows && t.has-hover ? (kind == 2 ? Theme.danger : #FFFFFF17) : transparent;
+        animate background { duration: 120ms; }
         if Theme.platform != OsKind.windows: Rectangle {
             width: 24px;
             height: 24px;
@@ -669,7 +673,7 @@ export component CaptionButtons inherits HorizontalLayout {
         }
         Icon {
             data: glyph;
-            size: Theme.platform == OsKind.windows ? (kind == 1 ? 13px : 16px) : (kind == 1 ? 12px : 14px);
+            size: Theme.platform == OsKind.windows ? (kind == 1 ? 10px : 14px) : (kind == 1 ? 12px : 14px);
             weight: Theme.platform == OsKind.windows ? 1.25 : 2.25;
             tint: Theme.platform == OsKind.windows && t.has-hover && kind == 2 ? #FFFFFF : Theme.ink-2;
         }

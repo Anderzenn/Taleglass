@@ -148,6 +148,12 @@ CREATE TABLE IF NOT EXISTS collections (
     colour TEXT NOT NULL,
     created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS audible_parts (
+    asin TEXT NOT NULL,
+    idx INTEGER NOT NULL,
+    part_asin TEXT NOT NULL,
+    PRIMARY KEY (asin, idx)
+);
 CREATE TABLE IF NOT EXISTS audible_refs (
     asin TEXT PRIMARY KEY,
     acr TEXT NOT NULL
@@ -310,6 +316,24 @@ impl Db {
     /// The content reference saved for an Audible book (see `Api::set_last_position`).
     pub fn acr(&self, asin: &str) -> Result<Option<String>> {
         Ok(self.conn.query_row("SELECT acr FROM audible_refs WHERE asin = ?1", [asin], |r| r.get(0)).optional()?)
+    }
+
+    /// The parts of a title Audible sells in several parts, in order. Empty for other books.
+    pub fn parts(&self, asin: &str) -> Result<Vec<String>> {
+        let mut stmt = self.conn.prepare("SELECT part_asin FROM audible_parts WHERE asin = ?1 ORDER BY idx")?;
+        let rows = stmt.query_map([asin], |r| r.get::<_, String>(0))?;
+        Ok(rows.filter_map(|r| r.ok()).collect())
+    }
+
+    pub fn set_parts(&self, asin: &str, parts: &[String]) -> Result<()> {
+        self.conn.execute("DELETE FROM audible_parts WHERE asin = ?1", [asin])?;
+        for (i, p) in parts.iter().enumerate() {
+            self.conn.execute(
+                "INSERT INTO audible_parts (asin, idx, part_asin) VALUES (?1, ?2, ?3)",
+                params![asin, i as i64, p],
+            )?;
+        }
+        Ok(())
     }
 
     pub fn set_acr(&self, asin: &str, acr: &str) -> Result<()> {

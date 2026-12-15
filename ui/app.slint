@@ -6,6 +6,7 @@ import { AppState } from "state.slint";
 import { Icon, Btn, IconBtn, Eyebrow, Orb, Scrubber, Cover, SearchField, AppMark, TrafficLights, CaptionButtons, Reveal } from "components.slint";
 import { Sidebar, HomeView, ShelfView, GroupsView, MiniPlayer } from "pages/library.slint";
 import { PlayerView } from "pages/player.slint";
+import { SpeedPicker } from "pages/speed.slint";
 import { BookView } from "pages/book.slint";
 import { SettingsView } from "pages/settings.slint";
 import { StoreView, ProductView } from "pages/store.slint";
@@ -330,7 +331,7 @@ export component MainWindow inherits Window {
                     }
                     HorizontalLayout {
                         padding-left: root.library-page ? 20px : 16px;
-                        padding-right: Theme.platform == OsKind.windows ? 0px : 8px;
+                        padding-right: 8px;
                         spacing: 12px;
                         if Theme.platform == OsKind.macos && AppState.custom-chrome: TrafficLights {
                             close => {
@@ -455,17 +456,19 @@ export component MainWindow inherits Window {
                                 }
                             }
                             if AppState.custom-chrome && Theme.platform != OsKind.macos: Divider { }
-                            if AppState.custom-chrome && Theme.platform != OsKind.macos: CaptionButtons {
-                                y: Theme.platform == OsKind.windows ? 0px : (parent.height - 40px) / 2;
-                                height: Theme.platform == OsKind.windows ? 56px : 40px;
-                                minimize => {
-                                    AppState.minimize();
-                                }
-                                maximize => {
-                                    AppState.toggle-maximize();
-                                }
-                                close => {
-                                    AppState.close-window();
+                            if AppState.custom-chrome && Theme.platform != OsKind.macos: VerticalLayout {
+                                alignment: center;
+                                CaptionButtons {
+                                    height: Theme.platform == OsKind.windows ? 32px : 40px;
+                                    minimize => {
+                                        AppState.minimize();
+                                    }
+                                    maximize => {
+                                        AppState.toggle-maximize();
+                                    }
+                                    close => {
+                                        AppState.close-window();
+                                    }
                                 }
                             }
                         }
@@ -498,7 +501,7 @@ export component MainWindow inherits Window {
                 }
                 if root.library-page && AppState.has-current: Reveal {
                     from-y: 40px;
-                    height: 84px + 32px;
+                    height: 96px + 32px;
                     Rectangle {
                         MiniPlayer {
                             x: 16px;
@@ -542,7 +545,7 @@ export component MainWindow inherits Window {
             // Toast
             if AppState.toast != "": Reveal {
                 from-y: 16px;
-                y: parent.height - (root.library-page && AppState.has-current ? 140px : 40px) - self.height;
+                y: parent.height - (root.library-page && AppState.has-current ? 152px : 40px) - self.height;
                 x: (parent.width - self.width) / 2;
                 height: 44px;
                 width: min(parent.width - 64px, toast-text.preferred-width + 40px);
@@ -915,19 +918,11 @@ export component CompactWindow inherits Window {
                 }
                 HorizontalLayout {
                     spacing: 8px;
-                    Btn {
+                    SpeedPicker {
                         horizontal-stretch: 1;
-                        kind: "glass";
-                        text: AppState.speed-label;
-                        icon: Icons.gauge;
-                        icon-size: 15px;
-                        mono: true;
-                        text-size: 12px;
-                        gap: 6px;
-                        pad: 12px;
-                        clicked => {
-                            AppState.cycle-speed();
-                        }
+                        h: Theme.h-md;
+                        glass: true;
+                        show-icon: true;
                     }
                     Btn {
                         horizontal-stretch: 1;

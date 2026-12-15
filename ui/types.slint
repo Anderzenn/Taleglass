@@ -53,7 +53,7 @@ export struct GroupItem {
     detail: string,
     count: int,
     front: BookItem,
-    back-tint: color,
+    back: BookItem,            // shown behind `front` when count > 1
     segments: [float],         // per-book progress, for series
 }
 
@@ -70,6 +70,10 @@ export struct SmartCollection {
     name: string,
     colour: color,
     count: int,
+    // An icon name: headphones, bookmark, check, rocket, sparkles, search, heart, user,
+    // smile, landmark, compass, briefcase, lightbulb, flask, sprout, star, mic, moon,
+    // book-open or tag.
+    icon: string,
 }
 
 export struct Choice {

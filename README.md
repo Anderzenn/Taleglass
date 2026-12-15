@@ -15,16 +15,19 @@ chapters and cover art, so it also plays in any other player and stays yours aft
 - Keeps your place in step with Audible, so you can switch between Taleglass and your phone.
 - Chapters, a waveform of the current chapter, and skip buttons (15 s back and 30 s forward to
   start with; you can change both).
-- Speed from 0.8× to 2× without the chipmunk effect.
+- Speed from 0.8× to 2× without the chipmunk effect. Point at the speed button and pick one from
+  the list.
 - Sleep timer: 15 or 30 minutes (fading out over the last few seconds), or the end of the chapter.
 - Bookmarks with notes.
 - Sorts your library for you: books you're in the middle of, ones you haven't started, finished
   ones, and a shelf for each genre. You can also make your own collections and sort any list by
   title, author, length or what you played last.
 - Moves on to the next book in a series when one ends.
-- Podcasts and titles Audible sells in several parts show up as their separate episodes or parts.
+- Podcasts show up as their separate episodes. Titles Audible sells in several parts show up as
+  one book, and download as one file.
 - Browse and search the Audible store, listen to samples, keep a wishlist and buy books with a
-  credit or with your card. New purchases show up in your library on their own.
+  credit or with your card. New purchases show up in your library on their own, and the library
+  syncs again every 30 minutes while Taleglass is open.
 - A small always-on-top player for when you're doing other things.
 - A tray icon on Linux, Windows and macOS to pause or skip chapters without opening the window.
   Closing the window keeps the book playing in the tray (you can turn that off in Settings).
@@ -181,7 +184,8 @@ account. Click a title to see its details, play the sample, add it to your wishl
 
 Buying always asks first. **Buy with 1 credit** uses a credit, and **Buy for …** charges the
 payment method saved on your Audible account. The book goes straight into your library and is
-ready to download a few seconds later. Titles included with your Audible Plus membership have an
+ready to download a few seconds later. If Audible takes a while to list it, Taleglass keeps
+checking for a few minutes. Titles included with your Audible Plus membership have an
 **Add to library with Plus** button instead.
 
 ### Keeping your place in step with Audible
@@ -194,8 +198,12 @@ listening progress** in **Settings → Audible**.
 ### Podcasts and titles in several parts
 
 Podcasts you follow on Audible show up with one entry per episode, grouped as a series under the
-podcast's name. Titles Audible sells in several parts (some long books are split like that) show
-up as their parts, in order.
+podcast's name.
+
+Some long books are sold in several parts. Taleglass shows those as a single book. When you
+download it, the parts are downloaded one after another and joined into one M4B, with the
+chapters of every part in order. Audible keeps your position separately for each part, so
+listening positions for these books aren't synced with Audible.
 
 ### Old .aax files
 

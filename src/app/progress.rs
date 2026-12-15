@@ -15,6 +15,11 @@ const PUSH_EVERY: Duration = Duration::from_secs(60);
 const SAME_PLACE_MS: i64 = 10_000;
 
 impl App {
+    /// A title Audible sells in several parts, joined into one book here.
+    fn is_joined(&self, asin: &str) -> bool {
+        self.db.parts(asin).map(|p| p.len() > 1).unwrap_or(false)
+    }
+
     fn progress_api(&self) -> Option<Api> {
         if !self.settings.sync_progress {
             return None;
@@ -27,6 +32,9 @@ impl App {
     pub(super) fn push_position(&mut self, force: bool) {
         let Some(id) = self.now.as_ref().map(|n| n.book_id) else { return };
         let Some(asin) = self.book(id).and_then(|b| b.asin.clone()) else { return };
+        if self.is_joined(&asin) {
+            return;
+        }
         if !force && self.last_push.is_some_and(|t| t.elapsed() < PUSH_EVERY) {
             return;
         }
@@ -57,6 +65,9 @@ impl App {
     pub(super) fn push_position_now(&mut self) {
         let Some(id) = self.now.as_ref().map(|n| n.book_id) else { return };
         let Some(asin) = self.book(id).and_then(|b| b.asin.clone()) else { return };
+        if self.is_joined(&asin) {
+            return;
+        }
         let Some(api) = self.progress_api() else { return };
         let pos = self.player.position_ms();
         if self.pushed.get(&asin) == Some(&pos) {
@@ -74,6 +85,9 @@ impl App {
         let Some(id) = self.now.as_ref().map(|n| n.book_id) else { return };
         let Some(b) = self.book(id).cloned() else { return };
         let Some(asin) = b.asin.clone() else { return };
+        if self.is_joined(&asin) {
+            return;
+        }
         let Some(api) = self.progress_api() else { return };
         let local_updated = self.prev_played;
         let loaded_at = self.loaded_at;
@@ -115,7 +129,12 @@ fn send_position(api: &Api, asin: &str, acr: Option<String>, pos: i64) -> anyhow
 /// Bring positions from Audible into the library, for books where Audible's is newer.
 /// Runs during a library sync, on its own database connection.
 pub(super) fn pull_positions(api: &Api, db: &crate::library::db::Db) -> anyhow::Result<usize> {
-    let books: Vec<_> = db.books()?.into_iter().filter(|b| b.asin.is_some()).collect();
+    // Titles joined from several parts have no single position on Audible.
+    let books: Vec<_> = db
+        .books()?
+        .into_iter()
+        .filter(|b| b.asin.as_ref().is_some_and(|a| db.parts(a).map(|p| p.len() < 2).unwrap_or(true)))
+        .collect();
     let asins: Vec<String> = books.iter().filter_map(|b| b.asin.clone()).collect();
     let remote = api.last_positions(&asins)?;
     let mut moved = 0;
