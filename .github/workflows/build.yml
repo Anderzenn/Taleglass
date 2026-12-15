@@ -40,7 +40,7 @@ jobs:
       release: ${{ steps.version.outputs.release }}
       package: ${{ github.event_name != 'pull_request' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Work out whether to release
         id: version
@@ -103,7 +103,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install build dependencies
         run: |
@@ -202,7 +202,7 @@ jobs:
       # Link the C runtime in, so nothing extra (Visual C++ redistributable) has to be installed.
       RUSTFLAGS: -C target-feature=+crt-static
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install Rust
         run: |
@@ -215,7 +215,7 @@ jobs:
       - name: Get FFmpeg
         run: |
           curl -fsSL -o ffmpeg.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
-          unzip -q ffmpeg.zip -d ffmpeg-win
+          7z x -y -offmpeg-win ffmpeg.zip > /dev/null
           dir=$(dirname "$(find ffmpeg-win -name ffmpeg.exe | head -1)")
           mkdir -p dist/windows
           cp "$dir/ffmpeg.exe" "$dir/ffprobe.exe" dist/windows/
@@ -259,7 +259,7 @@ jobs:
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install Rust
         run: |
