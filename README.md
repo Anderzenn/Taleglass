@@ -58,7 +58,7 @@ every file.
 | --- | --- | --- |
 | Windows 10 and 11 | `Taleglass-…-windows-x64-setup.exe` | Run it. It installs for your user account and adds Taleglass to the Start menu. |
 | macOS 11 or newer | `Taleglass-…-macos.dmg` | Open it and drag Taleglass into Applications. Works on Apple Silicon and Intel Macs. |
-| Linux | `Taleglass-…-x86_64.AppImage` | Make it executable (`chmod +x`, or tick "Allow executing" in its file properties) and run it. |
+| Linux | `Taleglass-…-x86_64.AppImage` | Make it executable (`chmod +x`, or tick "Allow executing" in its file properties) and run it. It adds itself to your app menu the first time. |
 | Linux | `taleglass-…-linux-x86_64.tar.gz` | Unpack it and run `./install.sh`. Taleglass then shows up in your app menu. |
 | Linux on ARM | `…-aarch64.AppImage` or `…-linux-aarch64.tar.gz` | The same, for 64-bit ARM computers such as a Raspberry Pi 4 or 5. |
 

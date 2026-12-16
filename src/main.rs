@@ -4,6 +4,8 @@
 mod app;
 mod audible;
 mod config;
+#[cfg(target_os = "linux")]
+mod desktop;
 mod library;
 mod media_keys;
 mod player;
@@ -28,6 +30,18 @@ fn main() -> Result<()> {
 
     let main = MainWindow::new()?;
     let compact = CompactWindow::new()?;
+
+    // Lets docks and task bars match the windows to taleglass.desktop, and so show the right icon.
+    #[cfg(target_os = "linux")]
+    {
+        // Only on Wayland: on X11 the window class already defaults to the program's name.
+        if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+            if let Err(e) = slint::set_xdg_app_id(desktop::APP_ID) {
+                log::warn!("couldn't set the app id: {e}");
+            }
+        }
+        std::thread::spawn(desktop::integrate);
+    }
 
     // Debug builds can borrow another system's look, for checking it: TALEGLASS_LOOK=windows|macos.
     let look = if cfg!(debug_assertions) { std::env::var("TALEGLASS_LOOK").unwrap_or_default() } else { String::new() };
