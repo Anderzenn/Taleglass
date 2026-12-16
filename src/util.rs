@@ -59,6 +59,18 @@ pub fn now_unix() -> i64 {
 }
 
 /// "13:22" or "1:04:09".
+/// THIRD-PARTY-NOTICES.txt from the download: next to the program (Windows, the Linux tarball),
+/// in usr/share/doc/taleglass (AppImage) or in the app's Resources folder (macOS).
+pub fn licence_notices() -> Option<String> {
+    let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
+    let dir = exe.parent()?;
+    [dir.to_path_buf(), dir.join("../share/doc/taleglass"), dir.join("../Resources")]
+        .into_iter()
+        .map(|d| d.join("THIRD-PARTY-NOTICES.txt"))
+        .find(|p| p.is_file())
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
 pub fn clock(ms: i64) -> String {
     let s = (ms.max(0) / 1000) as u64;
     let (h, m, s) = (s / 3600, (s / 60) % 60, s % 60);

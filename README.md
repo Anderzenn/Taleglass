@@ -363,15 +363,32 @@ Versions are written `MAJOR.MINOR.PATCH`, for example `0.5.1`.
 
 ## Legal
 
-Taleglass is an independent project and isn't affiliated with, endorsed by or sponsored by Amazon or Audible. Amazon and Audible are trademarks of Amazon.com, Inc. or its affiliates.
+Taleglass is an independent project and isn't affiliated with, endorsed by or sponsored by Amazon
+or Audible. Amazon and Audible are trademarks of Amazon.com, Inc. or its affiliates.
 
 Taleglass only downloads books that your own account is allowed to download, and only for your
 own listening. Don't share the files, and check that what you do with them is allowed where you
-live and under Audible's terms. You use Taleglass at your own risk.
+live and under Audible's terms. Taleglass comes as is, without any warranty (see the licence
+below), and you use it at your own risk.
+
+## Licence
+
+Taleglass is released under the [MIT License](LICENSE). You can use, change and share it freely, as
+long as the licence and copyright notice stay with it.
+
+The software it's built with keeps its own licence. Every download includes a
+`THIRD-PARTY-NOTICES.txt` with all of them (**Settings → About → Licences** opens it), made by
+`packaging/third_party.py` when a release is built.
 
 ## Built with
 
-Rust and [Slint](https://slint.dev) for the interface, FFmpeg for audio, and SQLite for the
-library. The FFmpeg copies in the downloads are under FFmpeg's own licence (GPL); the source is at
-[ffmpeg.org](https://ffmpeg.org). The [Geist](https://vercel.com/font) fonts are included under the SIL Open Font License
-(see `ui/fonts/OFL.txt`). Icons are from [Lucide](https://lucide.dev) (ISC licence).
+- [Rust](https://www.rust-lang.org) and the libraries listed in `Cargo.toml` (MIT, Apache 2.0 and
+  similar licences).
+- [Slint](https://slint.dev) for the interface, under the Slint Royalty-free License 2.0. Its
+  "Made with Slint" credit is shown in **Settings → About** and on the website, as that licence
+  asks.
+- [FFmpeg](https://ffmpeg.org) for audio. The downloads include `ffmpeg` and `ffprobe`, which run
+  as separate programs and are under the GPL version 3; the notices file says where their source
+  is.
+- [Geist](https://vercel.com/font) fonts, under the SIL Open Font License (`ui/fonts/OFL.txt`).
+- [Lucide](https://lucide.dev) icons, under the ISC licence.

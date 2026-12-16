@@ -27,6 +27,9 @@ ln -sf "$LIB/taleglass" "$BIN/taleglass"
 sed "s|^Exec=.*|Exec=$LIB/taleglass|" taleglass.desktop > "$APPS/taleglass.desktop"
 chmod 644 "$APPS/taleglass.desktop"
 install -m 644 taleglass.png "$ICONS/taleglass.png"
+for f in LICENSE THIRD-PARTY-NOTICES.txt; do
+    [ -f "$f" ] && install -m 644 "$f" "$LIB/$f"
+done
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q "$APPS" || true
 command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 

@@ -34,6 +34,8 @@ mod updates;
 const SPEEDS: [f32; 5] = [0.8, 1.0, 1.25, 1.5, 2.0];
 const SLEEPS: [&str; 4] = ["Off", "15 min", "30 min", "End of chapter"];
 const WAVE_BARS: usize = 120;
+/// Shown when the licence notices aren't installed next to the program (a build from source).
+const LICENCE_PAGE: &str = "https://github.com/Anderzenn/Taleglass/blob/main/LICENSE";
 
 thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
@@ -2678,6 +2680,9 @@ fn wire(st: &AppState, compact: bool) {
     });
     st.on_open_url(|u| {
         let _ = open::that(u.as_str());
+    });
+    st.on_open_licences(|| {
+        let _ = open::that(util::licence_notices().unwrap_or_else(|| LICENCE_PAGE.into()));
     });
     st.on_copy_text(|t| {
         with_app(|a| a.copy_text(&t));

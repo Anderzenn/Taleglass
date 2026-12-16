@@ -52,8 +52,8 @@ pub fn listen(dir: &Path, show: impl Fn() + Send + 'static) -> Option<Instance> 
             if closing2.load(Ordering::SeqCst) {
                 continue;
             }
-            let _ = writeln!(s, "{OK}");
             show();
+            let _ = writeln!(s, "{OK}");
         }
     });
     Some(Instance { file, closing })

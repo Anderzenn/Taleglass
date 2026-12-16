@@ -10,6 +10,7 @@ import { SpeedPicker } from "pages/speed.slint";
 import { BookView } from "pages/book.slint";
 import { SettingsView } from "pages/settings.slint";
 import { StoreView, ProductView } from "pages/store.slint";
+import { Palette } from "std-widgets.slint";
 
 export { Theme, AppState, Page, OsKind, BookItem, ChapterItem, BookmarkItem, GroupItem, NavCollection, Choice, Marketplace, StoreItem, SmartCollection }
 
@@ -233,6 +234,8 @@ export component MainWindow inherits Window {
     private property <length> popup-y;
 
     init => {
+        // The only standard widget used (the Slint credit in Settings) should match the dark look.
+        Palette.color-scheme = ColorScheme.dark;
         Metrics.window-width = self.width;
         Metrics.window-height = self.height;
         keys.focus();

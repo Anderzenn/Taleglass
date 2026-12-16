@@ -3,6 +3,7 @@
 import { Theme, Icons, OsKind } from "../theme.slint";
 import { AppState } from "../state.slint";
 import { Icon, Btn, IconBtn, Eyebrow, Field, Kbd, Reveal } from "../components.slint";
+import { AboutSlint } from "std-widgets.slint";
 
 // ── Building blocks ───────────────────────────────────────────────
 
@@ -914,6 +915,19 @@ component AboutSection inherits VerticalLayout {
             }
         }
         Row {
+            title: "Licences";
+            note: "Taleglass is free software under the MIT License, provided as is, without warranty. The other open-source software it's built with keeps its own licence.";
+            Btn {
+                kind: "glass";
+                h: Theme.h-sm;
+                text: "Licences";
+                text-size: 13px;
+                clicked => {
+                    AppState.open-licences();
+                }
+            }
+        }
+        Row {
             title: "Updates";
             note: AppState.update-phase == 0 ? (AppState.update-can-install ? "Taleglass looks for new versions on GitHub." : "This copy wasn't installed from a release, so it can only tell you about new versions.") : AppState.update-text;
             if AppState.update-phase == 4: Rectangle {
@@ -1008,8 +1022,14 @@ component AboutSection inherits VerticalLayout {
             }
         }
     }
+    HorizontalLayout {
+        alignment: start;
+        AboutSlint {
+            max-width: 220px;
+        }
+    }
     Text {
-        text: "Taleglass is an independent project and isn't affiliated with, endorsed by or sponsored by Amazon or Audible. Amazon and Audible are trademarks of Amazon.com, Inc. or its affiliates.\n\nFonts: Geist (SIL Open Font License). Icons: Lucide (ISC). Audio: FFmpeg (GPL).";
+        text: "Taleglass is an independent project and isn't affiliated with, endorsed by or sponsored by Amazon or Audible. Amazon and Audible are trademarks of Amazon.com, Inc. or its affiliates.\n\nBuilt with Slint. Fonts: Geist (SIL Open Font License). Icons: Lucide (ISC). Audio: FFmpeg (GPL). The full texts are under Licences.";
         font-size: 12px;
         color: Theme.ink-5;
         wrap: word-wrap;

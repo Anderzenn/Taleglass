@@ -162,6 +162,8 @@ jobs:
           cp packaging/taleglass.desktop packaging/install.sh assets/taleglass.png README.md "$name/"
           cp ui/fonts/OFL.txt "$name/FONTS-LICENSE.txt"
           cp ffmpeg-static/GPLv3.txt "$name/FFMPEG-LICENSE.txt" || echo "no FFmpeg licence file found"
+          cp LICENSE "$name/"
+          python3 packaging/third_party.py "$name/THIRD-PARTY-NOTICES.txt" --target ${{ matrix.arch }}-unknown-linux-gnu --ffmpeg linux
           tar -czf "$name.tar.gz" "$name"
           sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
 
@@ -180,6 +182,9 @@ jobs:
           cp assets/taleglass.png "$app/taleglass.png"
           cp assets/taleglass.png "$app/usr/share/icons/hicolor/256x256/apps/"
           ln -s taleglass.png "$app/.DirIcon"
+          mkdir -p "$app/usr/share/doc/taleglass"
+          cp LICENSE "$app/usr/share/doc/taleglass/"
+          python3 packaging/third_party.py "$app/usr/share/doc/taleglass/THIRD-PARTY-NOTICES.txt" --target ${{ matrix.arch }}-unknown-linux-gnu --ffmpeg linux
           cat > "$app/AppRun" <<'APPRUN'
           #!/bin/sh
           here="$(dirname "$(readlink -f "$0")")"
@@ -247,6 +252,8 @@ jobs:
           cp target/release/taleglass.exe target/release/taleglass-login.exe dist/windows/
           cp README.md dist/windows/README.md
           cp ui/fonts/OFL.txt dist/windows/FONTS-LICENSE.txt
+          cp LICENSE dist/windows/LICENSE.txt
+          python packaging/third_party.py dist/windows/THIRD-PARTY-NOTICES.txt --target x86_64-pc-windows-msvc --ffmpeg windows
           iscc=$(command -v iscc || true)
           if [ -z "$iscc" ]; then
             for p in "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/c/Program Files/Inno Setup 6/ISCC.exe"; do
@@ -315,6 +322,8 @@ jobs:
           chmod +x "$app/Contents/MacOS/"*
           sed "s/VERSION/$version/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
           cp assets/taleglass.icns "$app/Contents/Resources/taleglass.icns"
+          cp LICENSE "$app/Contents/Resources/"
+          python3 packaging/third_party.py "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt" --target aarch64-apple-darwin --ffmpeg macos
           # No Apple developer certificate, so the app is signed ad hoc (required on Apple Silicon).
           codesign --force --deep --sign - "$app"
           codesign --verify --deep --strict "$app"

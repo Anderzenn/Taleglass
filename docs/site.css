@@ -118,6 +118,8 @@ section { padding: 72px 0; }
 .dl .files a { justify-content: space-between; }
 .dl .files small { font-weight: 400; opacity: .7; font-size: 13px; }
 .dl p { font-size: 15px; }
+.made-with { display: flex; align-items: center; gap: 12px; color: var(--ink-3); font-size: 15px; margin: 16px 0 0; }
+.made-with img { display: block; }
 .muted { color: var(--ink-3); font-size: 15px; }
 .scans { margin-top: 28px; }
 .scans h3 { margin-top: 0; }

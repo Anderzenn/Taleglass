@@ -2,6 +2,8 @@
 name = "taleglass"
 version = "0.5.5"
 edition = "2021"
+license = "MIT"
+repository = "https://github.com/Anderzenn/Taleglass"
 description = "An audiobook player for Linux with Audible library support"
 readme = "README.md"
 rust-version = "1.80"
