@@ -761,6 +761,12 @@ component AudibleSection inherits VerticalLayout {
             }
         }
     }
+    Text {
+        text: "Taleglass isn't made by Amazon or Audible, and isn't affiliated with, endorsed by or sponsored by them. Only download books you own.";
+        font-size: 12px;
+        color: Theme.ink-5;
+        wrap: word-wrap;
+    }
 }
 
 component DownloadsSection inherits VerticalLayout {
@@ -1003,7 +1009,7 @@ component AboutSection inherits VerticalLayout {
         }
     }
     Text {
-        text: "Fonts: Geist (SIL Open Font License). Icons: Lucide (ISC). Audio: FFmpeg (GPL).";
+        text: "Taleglass is an independent project and isn't affiliated with, endorsed by or sponsored by Amazon or Audible. Amazon and Audible are trademarks of Amazon.com, Inc. or its affiliates.\n\nFonts: Geist (SIL Open Font License). Icons: Lucide (ISC). Audio: FFmpeg (GPL).";
         font-size: 12px;
         color: Theme.ink-5;
         wrap: word-wrap;

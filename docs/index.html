@@ -58,6 +58,11 @@
       "mainEntity": [
         {
           "@type": "Question",
+          "name": "Is Taleglass made by Audible or Amazon?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. It's an independent project and isn't affiliated with, endorsed by or sponsored by Amazon or Audible. It uses your own Audible account to reach the books you've bought. Amazon and Audible are trademarks of Amazon.com, Inc. or its affiliates." }
+        },
+        {
+          "@type": "Question",
           "name": "Can I listen to Audible books on Linux?",
           "acceptedAnswer": { "@type": "Answer", "text": "Yes. Audible has no app for Linux, but Taleglass signs in to your Audible account, shows your library and downloads the books you own as M4B files that play on Linux." }
         },
@@ -255,7 +260,7 @@
           <p>Make the AppImage executable (<code>chmod +x</code>) and run it. ARM runs on a Raspberry Pi 4 or 5.</p>
         </div>
       </div>
-      <p style="margin-top:20px;color:var(--ink-3);font-size:15px">Checksums and older versions are on the <a href="https://github.com/Anderzenn/Taleglass/releases">releases page</a>. Or <a href="https://github.com/Anderzenn/Taleglass#building-it-yourself">build it yourself</a>.</p>
+      <p style="margin-top:20px;color:var(--ink-3);font-size:15px">Taleglass is not affiliated with Amazon or Audible. Checksums and older versions are on the <a href="https://github.com/Anderzenn/Taleglass/releases">releases page</a>. Or <a href="https://github.com/Anderzenn/Taleglass#building-it-yourself">build it yourself</a>.</p>
 
       <div class="card scans" id="virus-scans">
         <h3>Virus scans</h3>
@@ -270,6 +275,10 @@
   <section id="faq">
     <div class="narrow faq">
       <h2>Questions</h2>
+      <details>
+        <summary>Is Taleglass made by Audible or Amazon?</summary>
+        <p>No. It's an independent project and isn't affiliated with, endorsed by or sponsored by Amazon or Audible. It uses your own Audible account to reach the books you've bought. Amazon and Audible are trademarks of Amazon.com, Inc. or its affiliates.</p>
+      </details>
       <details>
         <summary>Can I listen to Audible books on Linux?</summary>
         <p>Yes. Audible has no app for Linux, but Taleglass signs in to your Audible account, shows your library and downloads the books you own as M4B files that play on Linux. <a href="audible-on-linux.html">Here's how.</a></p>
@@ -304,7 +313,7 @@
 
 <footer>
   <div class="wrap">
-    <p>Taleglass is an independent project. It isn't made by or affiliated with Audible or Amazon. Audible is a trademark of Audible, Inc. Only download books you own, and please don't share the files.</p>
+    <p>Taleglass is an independent project and isn't affiliated with, endorsed by or sponsored by Amazon or Audible. Amazon and Audible are trademarks of Amazon.com, Inc. or its affiliates. Only download books you own, and please don't share the files.</p>
     <nav aria-label="Footer">
       <a href="audible-on-linux.html">Audible on Linux</a>
       <a href="https://github.com/Anderzenn/Taleglass">GitHub</a>

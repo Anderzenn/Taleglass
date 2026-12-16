@@ -149,6 +149,10 @@ pub struct App {
     next_sync_at: Option<Instant>,
     purchase_retries: u32,
     started_at: Instant,
+    /// Set once `shutdown` has run, so it only runs once.
+    shut_down: bool,
+    /// Answers copies of Taleglass started while this one runs.
+    instance: Option<crate::instance::Instance>,
 }
 
 impl App {
@@ -206,6 +210,8 @@ impl App {
             next_sync_at: None,
             purchase_retries: 0,
             started_at: Instant::now(),
+            shut_down: false,
+            instance: None,
             ffmpeg_ok,
         };
         APP.with(|cell| *cell.borrow_mut() = Some(app));
@@ -2380,7 +2386,25 @@ impl App {
         }
     }
 
+    pub fn set_instance(&mut self, instance: Option<crate::instance::Instance>) {
+        self.instance = instance;
+    }
+
+    /// Another copy of Taleglass was started: show this one instead.
+    pub fn show_for_other_copy() {
+        post(|a| a.show_main());
+    }
+
+    /// Runs once, when Taleglass quits (from the menu or the tray, or when the event loop ends).
     pub fn shutdown(&mut self) {
+        if self.shut_down {
+            return;
+        }
+        self.shut_down = true;
+        // Before restarting into an update: the new copy mustn't find this one still answering.
+        if let Some(i) = &self.instance {
+            i.close();
+        }
         if let Some(t) = &self.tray {
             t.stop();
         }

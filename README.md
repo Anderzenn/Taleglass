@@ -4,6 +4,8 @@ An audiobook player for Linux, Windows and macOS that can also download the book
 
 **Website:** [anderzenn.github.io/Taleglass](https://anderzenn.github.io/Taleglass/)
 
+> Taleglass is an independent project and isn't affiliated with, endorsed by or sponsored by Amazon or Audible. See [Legal](#legal).
+
 ![Home screen](docs/home.png)
 
 Taleglass plays the audiobooks already on your computer (M4B, M4A, MP3, Opus, FLAC and more) and
@@ -150,6 +152,9 @@ New files are picked up each time Taleglass starts (you can turn that off in **S
 Library**). Press **Scan again** there to look straight away.
 
 ## Using it with Audible
+
+Taleglass isn't an Amazon or Audible product. It uses your own account, and only for the books
+you've bought.
 
 Taleglass signs in the same way as the Audible app on a phone, so it gets the same access the app
 has: your library, the store, and the right to download the books you've bought. It never sees
@@ -355,6 +360,14 @@ Versions are written `MAJOR.MINOR.PATCH`, for example `0.5.1`.
 - **MAJOR**: stays at `0` until Taleglass is considered finished and stable, then `1.0.0`. After
   that it only goes up for changes that break something, like an old library that can't be read
   any more.
+
+## Legal
+
+Taleglass is an independent project and isn't affiliated with, endorsed by or sponsored by Amazon or Audible. Amazon and Audible are trademarks of Amazon.com, Inc. or its affiliates.
+
+Taleglass only downloads books that your own account is allowed to download, and only for your
+own listening. Don't share the files, and check that what you do with them is allowed where you
+live and under Audible's terms. You use Taleglass at your own risk.
 
 ## Built with
 

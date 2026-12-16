@@ -7,6 +7,10 @@ fn main() {
         res.set_icon("assets/taleglass.ico");
         res.set("ProductName", "Taleglass");
         res.set("FileDescription", "Taleglass audiobook player");
+        res.set("CompanyName", "Anderzenn");
+        res.set("LegalCopyright", "Anderzenn. Not affiliated with Amazon or Audible.");
+        res.set("OriginalFilename", "taleglass.exe");
+        res.set("InternalName", "taleglass");
         if let Err(e) = res.compile() {
             println!("cargo:warning=couldn't add the Windows icon: {e}");
         }

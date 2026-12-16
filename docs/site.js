@@ -41,6 +41,8 @@
       if (hit) {
         a.textContent = hit[1] + " of " + hit[2] + " engines flagged it";
         a.className = hit[1] === "0" ? "clean" : "flagged";
+        var who = /\((.+)\)\s*$/.exec(m[3]);
+        if (who) a.title = who[1];
       } else {
         a.textContent = "See the result";
       }

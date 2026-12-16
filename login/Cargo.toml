@@ -1,6 +1,6 @@
 [package]
 name = "taleglass-login"
-version = "0.5.4"
+version = "0.5.5"
 edition = "2021"
 description = "Small window that shows Amazon's sign-in page for Taleglass"
 publish = false
@@ -8,3 +8,6 @@ publish = false
 [dependencies]
 tao = "0.38"
 wry = "0.58"
+
+[build-dependencies]
+winresource = "0.1"

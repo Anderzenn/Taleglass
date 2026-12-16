@@ -6,6 +6,7 @@ mod audible;
 mod config;
 #[cfg(target_os = "linux")]
 mod desktop;
+mod instance;
 mod library;
 mod media_keys;
 mod player;
@@ -23,6 +24,10 @@ fn main() -> Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("taleglass=info")).init();
 
     let paths = config::Paths::new()?;
+    if instance::signal_running(&paths.data_dir) {
+        log::info!("Taleglass is already running; showing that window instead");
+        return Ok(());
+    }
     let ffmpeg_ok = library::probe::ffmpeg_available();
     if !ffmpeg_ok {
         log::warn!("ffmpeg/ffprobe not found on PATH");
@@ -75,7 +80,10 @@ fn main() -> Result<()> {
         slint::CloseRequestResponse::HideWindow
     });
 
+    let data_dir = paths.data_dir.clone();
     app::App::install(main.clone_strong(), compact.clone_strong(), paths, ffmpeg_ok)?;
+    let listener = instance::listen(&data_dir, app::App::show_for_other_copy);
+    app::with_app(|a| a.set_instance(listener));
 
     let timer = slint::Timer::default();
     timer.start(slint::TimerMode::Repeated, Duration::from_millis(250), || {

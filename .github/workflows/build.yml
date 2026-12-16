@@ -91,6 +91,8 @@ jobs:
           Taleglass keeps itself up to date: new versions are downloaded in the background, checked against their published checksums, and used from the next start. You can turn this off in *Settings → About*.
 
           FFmpeg is included under its own licence (GPL). Its source is available from https://ffmpeg.org.
+
+          Taleglass is an independent project and isn't affiliated with, endorsed by or sponsored by Amazon or Audible. Amazon and Audible are trademarks of Amazon.com, Inc. or its affiliates.
           NOTES
           gh release create "v$version" \
             --draft \

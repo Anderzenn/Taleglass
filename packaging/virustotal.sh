@@ -36,12 +36,18 @@ declare -A results
 for round in $(seq 1 10); do
   for name in "${!sums[@]}"; do
     [ -n "${results[$name]:-}" ] && continue
-    stats=$(vt "$api/files/${sums[$name]}" | jq -c '.data.attributes.last_analysis_stats // empty')
+    report=$(vt "$api/files/${sums[$name]}")
+    stats=$(jq -c '.data.attributes.last_analysis_stats // empty' <<<"$report")
     [ -z "$stats" ] && continue
     total=$(jq '.malicious + .suspicious + .undetected + .harmless' <<<"$stats")
     [ "$total" -gt 0 ] || continue
     flagged=$(jq '.malicious + .suspicious' <<<"$stats")
     results[$name]="flagged by $flagged of $total engines"
+    # Name the engines that flagged it, so a false positive can be reported to them.
+    who=$(jq -r '[.data.attributes.last_analysis_results | to_entries[]
+      | select(.value.category == "malicious" or .value.category == "suspicious")
+      | "\(.key): \(.value.result)"] | join(", ")' <<<"$report")
+    [ -n "$who" ] && results[$name]+=" ($who)"
     echo "$name: ${results[$name]}"
   done
   [ "${#results[@]}" -eq "${#sums[@]}" ] && break
