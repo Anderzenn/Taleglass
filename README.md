@@ -51,7 +51,8 @@ chapters and cover art, so it also plays in any other player and stays yours aft
 ### Ready-to-go downloads
 
 Get the latest version from the [Releases page](https://github.com/Anderzenn/Taleglass/releases).
-Everything Taleglass needs, FFmpeg included, comes in the download. There's nothing else to install.
+FFmpeg is included, so there's nothing else to install. Each release lists a VirusTotal scan for
+every file.
 
 | System | Download | How |
 | --- | --- | --- |
@@ -336,6 +337,10 @@ image, the AppImages and the Linux tarballs (x86_64 and aarch64), attaches them 
 example `v0.3.0`). Each download carries a copy of FFmpeg, fetched during the build from
 [johnvansickle.com](https://johnvansickle.com/ffmpeg/) (Linux), [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)
 (Windows) and [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de) (macOS).
+
+To have the files scanned on VirusTotal, save a VirusTotal API key (a free account is enough) as
+a repository secret called `VT_API_KEY`. The links to the scans then go in the release notes. To
+scan a release that's already out, run the **VirusTotal** workflow by hand with its tag.
 
 ### Version numbers
 
