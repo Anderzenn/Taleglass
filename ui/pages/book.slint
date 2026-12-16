@@ -149,6 +149,31 @@ export component BookView inherits Flickable {
                             AppState.play-book(AppState.detail.id);
                         }
                     }
+                    if AppState.detail.on-disk && AppState.detail-can-restart: HorizontalLayout {
+                        spacing: 10px;
+                        Btn {
+                            horizontal-stretch: 1;
+                            kind: "glass";
+                            text-size: 13px;
+                            text: "Start of book";
+                            icon: Icons.rotate-ccw;
+                            icon-size: 16px;
+                            clicked => {
+                                AppState.start-over(AppState.detail.id, true);
+                            }
+                        }
+                        if AppState.detail-has-chapters: Btn {
+                            horizontal-stretch: 1;
+                            kind: "glass";
+                            text-size: 13px;
+                            text: "Start of chapter";
+                            icon: Icons.skip-back;
+                            icon-size: 15px;
+                            clicked => {
+                                AppState.start-over(AppState.detail.id, false);
+                            }
+                        }
+                    }
                     if !AppState.detail.on-disk && !AppState.detail.downloading: Btn {
                         kind: "primary";
                         h: Theme.h-lg;

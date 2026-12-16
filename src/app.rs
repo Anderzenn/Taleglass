@@ -825,6 +825,8 @@ impl App {
         st.set_detail_percent(format!("{percent}%").into());
         st.set_detail_segments(model(segments));
         st.set_detail_resume(resume.into());
+        st.set_detail_can_restart(!b.finished && b.position_ms > 0);
+        st.set_detail_has_chapters(chapters.len() > 1);
         st.set_detail_series(b.series.clone().into());
         st.set_detail_series_note(series_note.into());
         st.set_detail_series_books(series_items);
@@ -945,6 +947,28 @@ impl App {
         if self.now.as_ref().map(|n| n.book_id) == Some(id) {
             self.set_page(Page::Player);
         }
+    }
+
+    /// Plays a book from its very start, or from the start of the chapter you're in.
+    fn start_over(&mut self, id: i64, whole: bool) {
+        let current = self.now.as_ref().map(|n| n.book_id) == Some(id);
+        // Where you actually were, before any rewind-on-resume moves it back.
+        let was_at =
+            if current { self.player.position_ms() } else { self.book(id).map(|b| b.position_ms).unwrap_or(0) };
+        if !current {
+            self.load_book(id, false);
+        }
+        let Some(now) = self.now.as_ref().filter(|n| n.book_id == id) else { return };
+        let target = if whole {
+            0
+        } else {
+            now.chapters.get(chapter_at(&now.chapters, was_at)).map(|c| c.start_ms).unwrap_or(0)
+        };
+        self.seek_to(target);
+        if !self.player.is_playing() {
+            self.toggle_play();
+        }
+        self.set_page(Page::Player);
     }
 
     fn current_book(&self) -> Option<&Book> {
@@ -2601,6 +2625,9 @@ fn wire(st: &AppState, compact: bool) {
     });
     st.on_show_series(|n| {
         with_app(|a| a.open_group(&format!("series:{n}")));
+    });
+    st.on_start_over(|id, whole| {
+        with_app(|a| a.start_over(id as i64, whole));
     });
     st.on_mark_finished(|id, f| {
         with_app(|a| a.mark_finished(id as i64, f));

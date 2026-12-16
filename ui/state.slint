@@ -123,6 +123,10 @@ export global AppState {
     in property <string> detail-percent;
     in property <[ChapterItem]> detail-segments;
     in property <string> detail-resume;    // "Resume · Ch. 14"
+    in property <bool> detail-can-restart;   // started but not finished
+    in property <bool> detail-has-chapters;  // more than one chapter
+    // Play a book from the start (true) or from the start of the chapter you're in (false).
+    callback start-over(int, bool);
     in property <string> detail-series;
     in property <string> detail-series-note;
     in property <[BookItem]> detail-series-books;

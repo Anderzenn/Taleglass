@@ -2,6 +2,8 @@
 
 An audiobook player for Linux, Windows and macOS that can also download the books you own on Audible.
 
+**Website:** [anderzenn.github.io/Taleglass](https://anderzenn.github.io/Taleglass/)
+
 ![Home screen](docs/home.png)
 
 Taleglass plays the audiobooks already on your computer (M4B, M4A, MP3, Opus, FLAC and more) and
@@ -11,7 +13,9 @@ chapters and cover art, so it also plays in any other player and stays yours aft
 
 ## What it does
 
-- Picks up where you left off in every book, and shows how much is left at your speed.
+- Picks up where you left off in every book, and shows how much is left at your speed. A book
+  you've started also has buttons to play it from the start, or from the start of the chapter
+  you're in.
 - Keeps your place in step with Audible, so you can switch between Taleglass and your phone.
 - Chapters, a waveform of the current chapter, and skip buttons (15 s back and 30 s forward to
   start with; you can change both).
@@ -327,11 +331,30 @@ RUST_LOG=taleglass=debug taleglass
 ## Making a release
 
 Pushing to `main` builds and tests Taleglass on GitHub. To publish a new version, change
-`version` in `Cargo.toml` and push. The build then makes the Windows installer, the macOS disk
+`version` in `Cargo.toml` (and in `login/Cargo.toml`, so they match) and push. The build then makes the Windows installer, the macOS disk
 image, the AppImages and the Linux tarballs (x86_64 and aarch64), attaches them to a new release and tags it (for
 example `v0.3.0`). Each download carries a copy of FFmpeg, fetched during the build from
 [johnvansickle.com](https://johnvansickle.com/ffmpeg/) (Linux), [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)
 (Windows) and [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de) (macOS).
+
+### Version numbers
+
+Versions are written `MAJOR.MINOR.PATCH`, for example `0.5.1`.
+
+- **PATCH** (`0.5.0` → `0.5.1`): bug fixes and small additions, such as a new button or a layout
+  fix. Most releases are this.
+- **MINOR** (`0.5.x` → `0.6.0`): a bigger new feature, such as the Audible store or automatic
+  updates, or a change in how something works that you'd notice.
+- **MAJOR**: stays at `0` until Taleglass is considered finished and stable, then `1.0.0`. After
+  that it only goes up for changes that break something, like an old library that can't be read
+  any more.
+
+### The website
+
+The website is the `docs` folder, served by GitHub Pages straight from the `main` branch (no
+Actions needed). The pages are plain HTML: `index.html` and `audible-on-linux.html`, with
+`sitemap.xml` listing them. When you add a page, add it to the sitemap too. The screenshots in
+`docs` are used by both this README and the website (`docs/img` has smaller WebP copies).
 
 ## Built with
 
