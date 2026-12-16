@@ -349,13 +349,6 @@ Versions are written `MAJOR.MINOR.PATCH`, for example `0.5.1`.
   that it only goes up for changes that break something, like an old library that can't be read
   any more.
 
-### The website
-
-The website is the `docs` folder, served by GitHub Pages straight from the `main` branch (no
-Actions needed). The pages are plain HTML: `index.html` and `audible-on-linux.html`, with
-`sitemap.xml` listing them. When you add a page, add it to the sitemap too. The screenshots in
-`docs` are used by both this README and the website (`docs/img` has smaller WebP copies).
-
 ## Built with
 
 Rust and [Slint](https://slint.dev) for the interface, FFmpeg for audio, and SQLite for the
