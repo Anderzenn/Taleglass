@@ -432,6 +432,20 @@ export component MainWindow inherits Window {
                                     AppState.open-compact();
                                 }
                             }
+                            if AppState.update-phase == 3: VerticalLayout {
+                                alignment: center;
+                                Btn {
+                                    kind: "primary";
+                                    h: Theme.h-sm;
+                                    text: (AppState.update-can-install ? "Update to " : "Get ") + AppState.update-version;
+                                    text-size: 13px;
+                                    icon: Icons.download;
+                                    icon-size: 15px;
+                                    clicked => {
+                                        AppState.get-update();
+                                    }
+                                }
+                            }
                             if AppState.update-phase == 5: VerticalLayout {
                                 alignment: center;
                                 Btn {

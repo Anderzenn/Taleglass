@@ -1,6 +1,6 @@
 [package]
 name = "taleglass-login"
-version = "0.5.3"
+version = "0.5.4"
 edition = "2021"
 description = "Small window that shows Amazon's sign-in page for Taleglass"
 publish = false

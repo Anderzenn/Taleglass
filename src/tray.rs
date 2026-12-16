@@ -10,6 +10,8 @@ pub enum TrayCommand {
     PrevChapter,
     NextChapter,
     MiniPlayer,
+    /// Install the update that's waiting (or restart into it).
+    Update,
     Quit,
 }
 
@@ -21,6 +23,8 @@ pub struct TrayState {
     pub title: String,
     pub chapter: String,
     pub window_visible: bool,
+    /// Menu entry for a waiting update, like "Update to 0.6.0". Empty when there's none.
+    pub update: String,
 }
 
 #[cfg(target_os = "linux")]
@@ -107,6 +111,9 @@ mod imp {
             }
             items.push(entry("Mini player", "", s.has_book, TrayCommand::MiniPlayer));
             items.push(MenuItem::Separator);
+            if !s.update.is_empty() {
+                items.push(entry(&s.update, "system-software-update", true, TrayCommand::Update));
+            }
             items.push(entry("Quit", "application-exit", true, TrayCommand::Quit));
             items
         }
@@ -178,6 +185,9 @@ mod imp {
         next: MenuItem,
         window: MenuItem,
         mini: MenuItem,
+        update: MenuItem,
+        menu: Menu,
+        quit_sep: PredefinedMenuItem,
         last: TrayState,
     }
 
@@ -198,6 +208,7 @@ mod imp {
             let next = MenuItem::new("Next chapter", false, None);
             let window = MenuItem::new("Hide window", true, None);
             let mini = MenuItem::new("Mini player", false, None);
+            let update = MenuItem::new("Update", true, None);
             let quit = MenuItem::new("Quit Taleglass", true, None);
             let menu = Menu::new();
             let sep = PredefinedMenuItem::separator();
@@ -214,6 +225,7 @@ mod imp {
                 (next.id().clone(), TrayCommand::NextChapter),
                 (window.id().clone(), TrayCommand::ToggleWindow),
                 (mini.id().clone(), TrayCommand::MiniPlayer),
+                (update.id().clone(), TrayCommand::Update),
                 (quit.id().clone(), TrayCommand::Quit),
             ];
             let on_menu = send.clone();
@@ -232,14 +244,26 @@ mod imp {
 
             let mut builder = TrayIconBuilder::new()
                 .with_id("taleglass")
-                .with_menu(Box::new(menu))
+                .with_menu(Box::new(menu.clone()))
                 .with_tooltip("Taleglass")
                 .with_menu_on_left_click(cfg!(target_os = "macos"));
             if let Some(icon) = load_icon() {
                 builder = builder.with_icon(icon);
             }
             match builder.build() {
-                Ok(icon) => Some(Tray { icon, now, play, prev, next, window, mini, last: TrayState::default() }),
+                Ok(icon) => Some(Tray {
+                    icon,
+                    now,
+                    play,
+                    prev,
+                    next,
+                    window,
+                    mini,
+                    update,
+                    menu,
+                    quit_sep: sep3,
+                    last: TrayState::default(),
+                }),
                 Err(e) => {
                     log::info!("no system tray: {e}");
                     None
@@ -258,6 +282,15 @@ mod imp {
             self.next.set_enabled(state.has_book);
             self.mini.set_enabled(state.has_book);
             self.window.set_text(if state.window_visible { "Hide window" } else { "Show Taleglass" });
+            if state.update != self.last.update {
+                // The entry sits right above Quit, and only while there's an update.
+                let _ = self.menu.remove(&self.update);
+                if !state.update.is_empty() {
+                    self.update.set_text(&state.update);
+                    let at = self.menu.items().iter().position(|i| i.id() == self.quit_sep.id()).map_or(0, |p| p + 1);
+                    let _ = self.menu.insert(&self.update, at);
+                }
+            }
             let tip = if state.has_book {
                 format!("{}: {}\n{}", if state.playing { "Playing" } else { "Paused" }, state.title, state.chapter)
             } else {

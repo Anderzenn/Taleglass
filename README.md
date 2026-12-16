@@ -51,8 +51,9 @@ chapters and cover art, so it also plays in any other player and stays yours aft
 ### Ready-to-go downloads
 
 Get the latest version from the [Releases page](https://github.com/Anderzenn/Taleglass/releases).
-FFmpeg is included, so there's nothing else to install. Each release lists a VirusTotal scan for
-every file.
+FFmpeg is included, so there's nothing else to install. Every file is scanned on VirusTotal; the
+results are [on the website](https://anderzenn.github.io/Taleglass/#virus-scans) and in the release
+notes.
 
 | System | Download | How |
 | --- | --- | --- |
@@ -75,7 +76,7 @@ Debian 12, Fedora 36 or newer, Arch and so on). To remove a tarball install agai
 `./install.sh --uninstall`. Your library and settings are left alone.
 
 **Updates.** All of these downloads update themselves. Taleglass looks for a new version shortly
-after it starts and every few hours after that, downloads it in the background, checks it against
+after it starts and every hour after that, downloads it in the background, checks it against
 the checksum published with the release, and uses it from the next start. A **Restart to update**
 button appears at the top when it's ready. On Windows and macOS the update is put in place when
 Taleglass quits. You can turn either part off in **Settings → About**. A copy you built yourself
@@ -339,7 +340,8 @@ example `v0.3.0`). Each download carries a copy of FFmpeg, fetched during the bu
 (Windows) and [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de) (macOS).
 
 To have the files scanned on VirusTotal, save a VirusTotal API key (a free account is enough) as
-a repository secret called `VT_API_KEY`. The links to the scans then go in the release notes. To
+a repository secret called `VT_API_KEY`. The results then go in the release notes, and the website
+shows them from there. To
 scan a release that's already out, run the **VirusTotal** workflow by hand with its tag.
 
 ### Version numbers

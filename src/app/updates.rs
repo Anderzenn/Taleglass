@@ -12,7 +12,9 @@ use crate::update::{self, Kind, Release};
 use crate::AppState;
 
 /// How often to look for a new version while Taleglass stays open.
-const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+const EVERY: Duration = Duration::from_secs(60 * 60);
+/// How soon to try again after a check failed (offline, GitHub down).
+const RETRY: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Clone, Debug, Default)]
 pub enum Phase {
@@ -43,17 +45,20 @@ impl Default for Updates {
 }
 
 impl App {
-    /// Called from `tick`: the first check comes shortly after starting, then every few hours.
+    /// Called from `tick`: the first check comes shortly after starting, then every hour.
+    /// An update that was found but not installed is checked again too, in case there's a newer one.
     pub(super) fn tick_updates(&mut self) {
         if !self.settings.check_updates {
             return;
         }
-        if !matches!(self.updates.phase, Phase::Idle | Phase::UpToDate | Phase::Failed(_)) {
-            return;
-        }
+        let wait = match self.updates.phase {
+            Phase::Idle | Phase::UpToDate | Phase::Available(_) => EVERY,
+            Phase::Failed(_) => RETRY,
+            _ => return,
+        };
         let due = match self.updates.last_check {
             None => self.started_at.elapsed() > Duration::from_secs(20),
-            Some(t) => t.elapsed() > EVERY,
+            Some(t) => t.elapsed() > wait,
         };
         if due {
             self.check_for_update(false);
@@ -65,8 +70,11 @@ impl App {
             return;
         }
         self.updates.last_check = Some(Instant::now());
-        self.updates.phase = Phase::Checking;
-        self.show_update();
+        // Keep showing a found update while looking again in the background.
+        if by_hand || !matches!(self.updates.phase, Phase::Available(_)) {
+            self.updates.phase = Phase::Checking;
+            self.show_update();
+        }
         let kind = self.updates.kind.clone();
         thread::spawn(move || {
             let result = update::check(&kind);
@@ -75,6 +83,10 @@ impl App {
     }
 
     fn update_checked(&mut self, result: anyhow::Result<Option<Release>>, by_hand: bool) {
+        let known = match &self.updates.phase {
+            Phase::Available(r) => Some(r.version.clone()),
+            _ => None,
+        };
         match result {
             Ok(None) => self.updates.phase = Phase::UpToDate,
             Ok(Some(r)) => {
@@ -85,11 +97,12 @@ impl App {
                     self.download_update();
                     return;
                 }
-                if !by_hand {
-                    self.toast(&format!("Taleglass {} is out. See Settings → About.", r.version));
+                if !by_hand && known.as_deref() != Some(r.version.as_str()) {
+                    self.toast(&format!("Taleglass {} is out.", r.version));
                 }
                 self.updates.phase = Phase::Available(r);
             }
+            Err(_) if known.is_some() && !by_hand => {}
             Err(e) => {
                 log::warn!("update check failed: {e:#}");
                 self.updates.phase = Phase::Failed(if by_hand {
@@ -149,6 +162,29 @@ impl App {
             }
         }
         self.show_update();
+    }
+
+    /// The tray menu's entry for a waiting update, or "" when there's nothing to do.
+    pub(super) fn update_menu_label(&self) -> String {
+        match &self.updates.phase {
+            Phase::Available(r) if self.updates.kind.can_install() && r.asset.is_some() => {
+                format!("Update to {}", r.version)
+            }
+            Phase::Available(r) => format!("Get Taleglass {}", r.version),
+            Phase::Ready(..) => "Restart to update".into(),
+            _ => String::new(),
+        }
+    }
+
+    pub(super) fn update_from_tray(&mut self) {
+        match self.updates.phase {
+            Phase::Ready(..) => self.restart_to_update(),
+            Phase::Available(_) => {
+                self.show_main();
+                self.download_update();
+            }
+            _ => {}
+        }
     }
 
     fn restart_to_update(&mut self) {

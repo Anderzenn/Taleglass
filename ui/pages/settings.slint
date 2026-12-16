@@ -955,7 +955,7 @@ component AboutSection inherits VerticalLayout {
         }
         Row {
             title: "Check for updates automatically";
-            note: "Shortly after starting, and every few hours while Taleglass is open.";
+            note: "Shortly after starting, and every hour while Taleglass is open.";
             Switch {
                 on: AppState.opts.check-updates;
                 toggled(v) => {

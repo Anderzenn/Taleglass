@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Sends every file of a release (and its source code) to VirusTotal and adds
-# a list of links to the scan results to the release notes.
+# Sends every file of a release (and its source code) to VirusTotal, waits for the
+# results and lists them in the release notes. The website reads that list too.
 # Needs VT_API_KEY, GH_TOKEN, GITHUB_REPOSITORY and the tag as $1.
 set -euo pipefail
 tag=$1
@@ -12,30 +12,49 @@ rm -f "$dir"/*.sha256
 gh release download "$tag" --repo "$GITHUB_REPOSITORY" --archive tar.gz --output "$dir/Source code (tar.gz)"
 
 # The free API allows 4 requests a minute.
-wait_turn() { sleep 16; }
+vt() { sleep 16; curl -s -H "x-apikey: $VT_API_KEY" "$@"; }
 
-lines=""
+declare -A sums
 for f in "$dir"/*; do
   name=$(basename "$f")
   sum=$(sha256sum "$f" | cut -d' ' -f1)
-  known=$(curl -s -o /dev/null -w '%{http_code}' -H "x-apikey: $VT_API_KEY" "$api/files/$sum")
-  wait_turn
+  sums[$name]=$sum
+  known=$(vt -o /dev/null -w '%{http_code}' "$api/files/$sum")
   if [ "$known" != 200 ]; then
     if [ "$(stat -c %s "$f")" -gt 32000000 ]; then
-      url=$(curl -sf -H "x-apikey: $VT_API_KEY" "$api/files/upload_url" | jq -r .data)
-      wait_turn
+      url=$(vt "$api/files/upload_url" | jq -r .data)
     else
       url="$api/files"
     fi
-    curl -sf -H "x-apikey: $VT_API_KEY" -F "file=@$f" "$url" > /dev/null
-    wait_turn
+    vt -f -F "file=@$f" "$url" > /dev/null
   fi
   echo "Sent $name ($sum)"
-  lines+="- [$name](https://www.virustotal.com/gui/file/$sum)"$'\n'
 done
+
+# Scans take a few minutes. Ask again until every file has a result, for up to half an hour.
+declare -A results
+for round in $(seq 1 10); do
+  for name in "${!sums[@]}"; do
+    [ -n "${results[$name]:-}" ] && continue
+    stats=$(vt "$api/files/${sums[$name]}" | jq -c '.data.attributes.last_analysis_stats // empty')
+    [ -z "$stats" ] && continue
+    total=$(jq '.malicious + .suspicious + .undetected + .harmless' <<<"$stats")
+    [ "$total" -gt 0 ] || continue
+    flagged=$(jq '.malicious + .suspicious' <<<"$stats")
+    results[$name]="flagged by $flagged of $total engines"
+    echo "$name: ${results[$name]}"
+  done
+  [ "${#results[@]}" -eq "${#sums[@]}" ] && break
+  sleep 120
+done
+
+lines=""
+while IFS= read -r name; do
+  lines+="- [$name](https://www.virustotal.com/gui/file/${sums[$name]}): ${results[$name]:-still being scanned}"$'\n'
+done < <(printf '%s\n' "${!sums[@]}" | sort)
 
 notes=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
 notes=${notes%%$'\n'"### Virus scans"*}
-printf '%s\n\n### Virus scans\n\nEvery file above was scanned by VirusTotal. Results can take a few minutes to show up.\n\n%s' \
-  "$notes" "$lines" > "$dir/notes.md"
+notes=${notes%"${notes##*[![:space:]]}"}
+printf '%s\n\n### Virus scans\n\nEvery file above, scanned by VirusTotal:\n\n%s' "$notes" "$lines" > "$dir/notes.md"
 gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file "$dir/notes.md"

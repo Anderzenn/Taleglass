@@ -2348,6 +2348,7 @@ impl App {
             TrayCommand::PrevChapter => self.prev_chapter(),
             TrayCommand::NextChapter => self.next_chapter(),
             TrayCommand::MiniPlayer => self.open_compact(),
+            TrayCommand::Update => self.update_from_tray(),
             TrayCommand::Quit => self.quit(),
         }
         self.update_tray();
@@ -2372,6 +2373,7 @@ impl App {
             title,
             chapter,
             window_visible: self.main_visible || self.compact_visible,
+            update: self.update_menu_label(),
         };
         if let Some(t) = &mut self.tray {
             t.set(state);
