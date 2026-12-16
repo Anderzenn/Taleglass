@@ -2,7 +2,8 @@
 
 An audiobook player for Linux, Windows and macOS that can also download the books you own on Audible.
 
-**Website:** [anderzenn.github.io/Taleglass](https://anderzenn.github.io/Taleglass/)
+**Website:** [anderzenn.github.io/Taleglass](https://anderzenn.github.io/Taleglass/) ·
+**Sponsor:** [thanks.dev](https://thanks.dev/u/gh/anderzenn)
 
 > Taleglass is an independent project and isn't affiliated with, endorsed by or sponsored by Amazon or Audible. See [Legal](#legal).
 
@@ -360,6 +361,12 @@ Versions are written `MAJOR.MINOR.PATCH`, for example `0.5.1`.
 - **MAJOR**: stays at `0` until Taleglass is considered finished and stable, then `1.0.0`. After
   that it only goes up for changes that break something, like an old library that can't be read
   any more.
+
+## Supporting Taleglass
+
+Taleglass is free and always will be. If it's useful to you and you'd like to give something back,
+you can [sponsor it on thanks.dev](https://thanks.dev/u/gh/anderzenn). Bug reports and ideas in the
+[issues](https://github.com/Anderzenn/Taleglass/issues) help too.
 
 ## Legal
 

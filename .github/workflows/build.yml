@@ -92,6 +92,8 @@ jobs:
 
           FFmpeg is included under its own licence (GPL). Its source is available from https://ffmpeg.org.
 
+          Taleglass is free. If you'd like to support it, you can sponsor it on [thanks.dev](https://thanks.dev/u/gh/anderzenn).
+
           Taleglass is an independent project and isn't affiliated with, endorsed by or sponsored by Amazon or Audible. Amazon and Audible are trademarks of Amazon.com, Inc. or its affiliates.
           NOTES
           gh release create "v$version" \

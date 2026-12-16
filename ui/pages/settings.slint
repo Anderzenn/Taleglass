@@ -915,6 +915,21 @@ component AboutSection inherits VerticalLayout {
             }
         }
         Row {
+            title: "Support Taleglass";
+            note: "Taleglass is free. If it's useful to you, you can sponsor it on thanks.dev.";
+            Btn {
+                kind: "glass";
+                h: Theme.h-sm;
+                text: "Sponsor";
+                text-size: 13px;
+                icon: Icons.heart;
+                icon-size: 15px;
+                clicked => {
+                    AppState.open-url("https://thanks.dev/u/gh/anderzenn");
+                }
+            }
+        }
+        Row {
             title: "Licences";
             note: "Taleglass is free software under the MIT License, provided as is, without warranty. The other open-source software it's built with keeps its own licence.";
             Btn {

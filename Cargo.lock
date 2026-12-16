@@ -6529,7 +6529,7 @@ dependencies = [
 
 [[package]]
 name = "taleglass"
-version = "0.5.5"
+version = "0.5.6"
 dependencies = [
  "aes",
  "anyhow",
@@ -6566,7 +6566,7 @@ dependencies = [
 
 [[package]]
 name = "taleglass-login"
-version = "0.5.5"
+version = "0.5.6"
 dependencies = [
  "tao",
  "winresource",
