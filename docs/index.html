@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taleglass: Audible audiobook player for Linux, Windows &amp; Mac</title>
+<meta name="description" content="Taleglass is a free audiobook player for Linux, Windows and macOS. Listen to your own M4B and MP3 audiobooks, and download the books you own on Audible as normal M4B files.">
+<link rel="canonical" href="https://anderzenn.github.io/Taleglass/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#07080c">
+<meta name="color-scheme" content="dark">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Taleglass">
+<meta property="og:title" content="Taleglass: Audible audiobook player for Linux, Windows & Mac">
+<meta property="og:description" content="A free audiobook player that plays your own audiobooks and downloads the books you own on Audible as M4B files.">
+<meta property="og:url" content="https://anderzenn.github.io/Taleglass/">
+<meta property="og:image" content="https://anderzenn.github.io/Taleglass/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Taleglass home screen with a book in progress and recently added titles">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preload" href="fonts/geist-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/geist-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://anderzenn.github.io/Taleglass/#website",
+      "name": "Taleglass",
+      "url": "https://anderzenn.github.io/Taleglass/"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "name": "Taleglass",
+      "description": "An audiobook player for Linux, Windows and macOS that also downloads the books you own on Audible as M4B files with chapters and cover art.",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Linux, Windows 10, Windows 11, macOS 11 or newer",
+      "url": "https://anderzenn.github.io/Taleglass/",
+      "downloadUrl": "https://github.com/Anderzenn/Taleglass/releases/latest",
+      "installUrl": "https://github.com/Anderzenn/Taleglass/releases/latest",
+      "screenshot": "https://anderzenn.github.io/Taleglass/img/home.webp",
+      "image": "https://anderzenn.github.io/Taleglass/img/icon-256.png",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "author": { "@type": "Person", "name": "anderzenn", "url": "https://github.com/Anderzenn" },
+      "codeRepository": "https://github.com/Anderzenn/Taleglass"
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Can I listen to Audible books on Linux?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Audible has no app for Linux, but Taleglass signs in to your Audible account, shows your library and downloads the books you own as M4B files that play on Linux." }
+        },
+        {
+          "@type": "Question",
+          "name": "Is Taleglass free?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Taleglass is free to download and use, and its source code is on GitHub. You still need to buy the books themselves on Audible." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does Taleglass see my Amazon password?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. You sign in on Amazon's own sign-in page, and Taleglass only receives the one-time code Amazon hands back at the end, the same way the Audible phone app signs in." }
+        },
+        {
+          "@type": "Question",
+          "name": "What format are downloaded books saved in?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Each book is saved as a normal M4B file with chapters, cover art and details. The audio isn't re-encoded, so it sounds exactly like the original and plays in any other audiobook player too." }
+        },
+        {
+          "@type": "Question",
+          "name": "Do I need to install FFmpeg or anything else?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. The downloads for Windows, macOS and Linux include everything Taleglass needs, FFmpeg included." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it keep my place in step with the Audible app on my phone?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Taleglass tells Audible where you are while you listen, and asks for the latest position when you open a book, so you can switch between your computer and your phone." }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="img/icon.svg" alt="" width="28" height="28">Taleglass</a>
+    <nav aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#audible">Audible</a>
+      <a href="audible-on-linux.html">Audible on Linux</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/Anderzenn/Taleglass">GitHub</a>
+      <a class="btn small" href="#download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Free audiobook player for Linux, Windows and macOS</p>
+      <h1>Your audiobooks, and your Audible library, on any computer</h1>
+      <p class="lead">Taleglass plays the audiobooks on your computer and remembers where you stopped in each one. Sign in with Audible and it downloads the books you own as normal M4B files that stay yours.</p>
+      <div class="actions">
+        <a class="btn" href="#download">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5"/></svg>
+          Download Taleglass
+        </a>
+        <a class="btn glass" href="https://github.com/Anderzenn/Taleglass">View on GitHub</a>
+      </div>
+      <p class="meta">Latest version <span data-version>on GitHub</span> · Linux (x86_64 and ARM), Windows 10 and 11, macOS 11 or newer</p>
+      <div class="shot">
+        <picture>
+          <source srcset="img/home.webp" type="image/webp">
+          <img src="home.png" width="1360" height="880" alt="Taleglass home screen: a book in progress with chapters and up next list, recently added books, and the player bar" fetchpriority="high">
+        </picture>
+      </div>
+    </div>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Made for listening to books</h2>
+        <p>Not a music player with audiobooks bolted on. Everything is built around chapters, picking up where you stopped and getting through long books.</p>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg></div>
+          <h3>Picks up where you left off</h3>
+          <p>Every book remembers its place and shows how much is left at your speed. Start a book over, or go back to the start of a chapter, in one click.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5M15 8h-5M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg></div>
+          <h3>Chapters and bookmarks</h3>
+          <p>A chapter list, a waveform of the chapter you're in, and bookmarks with your own notes.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4M3.34 19a10 10 0 1 1 17.32 0"/></svg></div>
+          <h3>Speed without the chipmunk voice</h3>
+          <p>Anywhere from 0.8× to 2×, with the pitch kept natural. Skip lengths are yours to set.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></div>
+          <h3>Sleep timer</h3>
+          <p>15 or 30 minutes, fading out gently at the end, or stop when the chapter ends.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6 4 14M12 6v14M8 8v12M4 4v16"/></svg></div>
+          <h3>A library that sorts itself</h3>
+          <p>In progress, not started, finished, and a shelf for every genre. Series, authors and narrators are grouped for you, and you can make your own collections.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></div>
+          <h3>Mini player and tray icon</h3>
+          <p>A small always-on-top player, a tray icon on every system, and media keys that just work.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="audible">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow">Audible</p>
+        <h2>Your whole Audible library, without the phone</h2>
+        <p>Audible has no app for Linux, and on Windows and Mac you're left with the website. Taleglass signs in the same way the Audible phone app does, so you get your library, the store and your listening position, on the computer you actually use.</p>
+        <ul>
+          <li>Downloads the books you own as M4B files with chapters, cover and details. The audio isn't re-encoded.</li>
+          <li>Keeps your place in step with Audible, so you can switch between your computer and your phone.</li>
+          <li>Browse the store, play samples, keep a wishlist and buy with a credit or your card.</li>
+          <li>Books sold in several parts show up as one book and download as one file.</li>
+          <li>You sign in on Amazon's own page. Taleglass never sees your password.</li>
+        </ul>
+        <p><a href="audible-on-linux.html">How to listen to Audible on Linux, step by step →</a></p>
+      </div>
+      <div class="shot">
+        <picture>
+          <source srcset="img/book.webp" type="image/webp">
+          <img src="book.png" width="1360" height="880" alt="A book page in Taleglass with its description, chapter progress and the other books in the series" loading="lazy">
+        </picture>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="section-head">
+        <h2>A look around</h2>
+      </div>
+      <div class="gallery">
+        <figure>
+          <picture>
+            <source srcset="img/player.webp" type="image/webp">
+            <img src="player.png" width="1360" height="880" alt="The Now playing screen with the cover, a chapter waveform, speed and sleep controls and the chapter list" loading="lazy" class="shot" style="margin:0">
+          </picture>
+          <figcaption>Now playing, with the chapter list and your latest bookmark.</figcaption>
+        </figure>
+        <figure>
+          <picture>
+            <source srcset="img/compact.webp" type="image/webp">
+            <img src="compact.png" width="400" height="680" alt="The small always-on-top mini player" loading="lazy" class="shot" style="margin:0">
+          </picture>
+          <figcaption>The mini player stays on top while you do other things.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Download</h2>
+        <p>Everything Taleglass needs, FFmpeg included, comes in the download. There's nothing else to install, and it updates itself from then on.</p>
+      </div>
+      <div class="downloads">
+        <div class="card dl">
+          <h3>Windows</h3>
+          <p>Windows 10 and 11, 64-bit.</p>
+          <div class="files">
+            <a class="btn" data-asset="-windows-x64-setup.exe" href="https://github.com/Anderzenn/Taleglass/releases/latest">Installer (.exe) <small></small></a>
+          </div>
+          <p>SmartScreen may say it "protected your PC" the first time. Choose <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
+        </div>
+        <div class="card dl">
+          <h3>macOS</h3>
+          <p>macOS 11 or newer, Apple Silicon and Intel.</p>
+          <div class="files">
+            <a class="btn" data-asset="-macos.dmg" href="https://github.com/Anderzenn/Taleglass/releases/latest">Disk image (.dmg) <small></small></a>
+          </div>
+          <p>The first time, open <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>.</p>
+        </div>
+        <div class="card dl">
+          <h3>Linux</h3>
+          <p>Ubuntu 22.04, Debian 12, Fedora 36, Arch or newer.</p>
+          <div class="files">
+            <a class="btn" data-asset="-x86_64.AppImage" href="https://github.com/Anderzenn/Taleglass/releases/latest">AppImage (x86_64) <small></small></a>
+            <a class="btn glass" data-asset="-linux-x86_64.tar.gz" href="https://github.com/Anderzenn/Taleglass/releases/latest">Tarball with installer <small></small></a>
+            <a class="btn glass" data-asset="-aarch64.AppImage" href="https://github.com/Anderzenn/Taleglass/releases/latest">AppImage (ARM64) <small></small></a>
+          </div>
+          <p>Make the AppImage executable (<code>chmod +x</code>) and run it. The ARM version runs on a Raspberry Pi 4 or 5.</p>
+        </div>
+      </div>
+      <p style="margin-top:20px;color:var(--ink-3);font-size:15px">All files, checksums and release notes are on the <a href="https://github.com/Anderzenn/Taleglass/releases">releases page</a>. You can also <a href="https://github.com/Anderzenn/Taleglass#building-it-yourself">build it yourself</a>.</p>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="narrow faq">
+      <h2>Questions</h2>
+      <details>
+        <summary>Can I listen to Audible books on Linux?</summary>
+        <p>Yes. Audible has no app for Linux, but Taleglass signs in to your Audible account, shows your library and downloads the books you own as M4B files that play on Linux. <a href="audible-on-linux.html">Here's how.</a></p>
+      </details>
+      <details>
+        <summary>Is Taleglass free?</summary>
+        <p>Yes. Taleglass is free to download and use, and its source code is on GitHub. You still need to buy the books themselves on Audible.</p>
+      </details>
+      <details>
+        <summary>Does Taleglass see my Amazon password?</summary>
+        <p>No. You sign in on Amazon's own sign-in page, and Taleglass only receives the one-time code Amazon hands back at the end, the same way the Audible phone app signs in. Signing out removes the device from your Amazon account again.</p>
+      </details>
+      <details>
+        <summary>What format are downloaded books saved in?</summary>
+        <p>Each book is saved as a normal M4B file with chapters, cover art and details. The audio isn't re-encoded, so it sounds exactly like the original and plays in any other audiobook player too.</p>
+      </details>
+      <details>
+        <summary>Do I need to install FFmpeg or anything else?</summary>
+        <p>No. The downloads for Windows, macOS and Linux include everything Taleglass needs, FFmpeg included.</p>
+      </details>
+      <details>
+        <summary>Does it keep my place in step with the Audible app on my phone?</summary>
+        <p>Yes. Taleglass tells Audible where you are while you listen, and asks for the latest position when you open a book, so you can switch between your computer and your phone.</p>
+      </details>
+      <details>
+        <summary>Can it play audiobooks that aren't from Audible?</summary>
+        <p>Yes. Add the folders where you keep audiobooks and Taleglass picks up M4B, M4A, MP3, Opus, FLAC and more. A folder of MP3s becomes one book with a chapter per file. Older .aax files from Audible's website play too, once you enter your activation bytes.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Taleglass is an independent project. It isn't made by or affiliated with Audible or Amazon. Audible is a trademark of Audible, Inc. Only download books you own, and please don't share the files.</p>
+    <nav aria-label="Footer">
+      <a href="audible-on-linux.html">Audible on Linux</a>
+      <a href="https://github.com/Anderzenn/Taleglass">GitHub</a>
+      <a href="https://github.com/Anderzenn/Taleglass/releases">Releases</a>
+      <a href="https://github.com/Anderzenn/Taleglass/issues">Report a problem</a>
+    </nav>
+  </div>
+</footer>
+<script src="site.js" defer></script>
+</body>
+</html>

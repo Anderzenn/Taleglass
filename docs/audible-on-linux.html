@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to listen to Audible on Linux (and download your books as M4B)</title>
+<meta name="description" content="Audible has no Linux app. Here's how to sign in to Audible on Linux, play your library and download the audiobooks you own as M4B files, step by step, with Taleglass.">
+<link rel="canonical" href="https://anderzenn.github.io/Taleglass/audible-on-linux.html">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#07080c">
+<meta name="color-scheme" content="dark">
+
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Taleglass">
+<meta property="og:title" content="How to listen to Audible on Linux">
+<meta property="og:description" content="Sign in to Audible on Linux, play your library and download the books you own as M4B files.">
+<meta property="og:url" content="https://anderzenn.github.io/Taleglass/audible-on-linux.html">
+<meta property="og:image" content="https://anderzenn.github.io/Taleglass/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preload" href="fonts/geist-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "HowTo",
+      "name": "How to listen to Audible on Linux",
+      "description": "Sign in to your Audible account on Linux, see your library and download the audiobooks you own as M4B files.",
+      "image": "https://anderzenn.github.io/Taleglass/img/og.jpg",
+      "totalTime": "PT5M",
+      "tool": [{ "@type": "HowToTool", "name": "Taleglass" }],
+      "step": [
+        { "@type": "HowToStep", "name": "Download Taleglass", "text": "Download the Taleglass AppImage for Linux, make it executable and start it.", "url": "https://anderzenn.github.io/Taleglass/audible-on-linux.html#install" },
+        { "@type": "HowToStep", "name": "Sign in with Audible", "text": "Open Settings, then Audible, pick the store you buy from and press Sign in with Audible. Sign in on Amazon's page in the window that opens.", "url": "https://anderzenn.github.io/Taleglass/audible-on-linux.html#sign-in" },
+        { "@type": "HowToStep", "name": "Download a book", "text": "Your Audible library shows up next to your own books. Press Download on a book to save it as an M4B file with chapters and cover art.", "url": "https://anderzenn.github.io/Taleglass/audible-on-linux.html#download" },
+        { "@type": "HowToStep", "name": "Listen", "text": "Press play. Taleglass keeps your place in step with Audible, so you can carry on from your phone.", "url": "https://anderzenn.github.io/Taleglass/audible-on-linux.html#listen" }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Taleglass", "item": "https://anderzenn.github.io/Taleglass/" },
+        { "@type": "ListItem", "position": 2, "name": "Audible on Linux", "item": "https://anderzenn.github.io/Taleglass/audible-on-linux.html" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="img/icon.svg" alt="" width="28" height="28">Taleglass</a>
+    <nav aria-label="Main">
+      <a href="./#features">Features</a>
+      <a href="./#faq">FAQ</a>
+      <a href="https://github.com/Anderzenn/Taleglass">GitHub</a>
+      <a class="btn small" href="./#download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="article">
+  <article class="narrow">
+    <p class="crumbs"><a href="./">Taleglass</a> › Audible on Linux</p>
+    <h1>How to listen to Audible on Linux</h1>
+    <p>Audible makes apps for phones, and a website for everything else. There's no Audible app for Linux, the web player needs a browser tab open the whole time, and the files you could once download from the website (.aax) don't play in most Linux players.</p>
+    <p>Taleglass fills that gap. It's a free audiobook player for Linux (and Windows and macOS) that signs in to Audible the same way the phone app does. You get your library, the store and your listening position, and every book you download is saved as a normal M4B file with chapters and cover art.</p>
+
+    <h2 id="install">1. Install Taleglass</h2>
+    <ol>
+      <li>Download the AppImage from the <a href="./#download">download section</a>. Most PCs need the x86_64 version. For a Raspberry Pi 4 or 5 or another 64-bit ARM computer, take the ARM64 one.</li>
+      <li>Make it executable: right-click it, open <strong>Properties</strong> and tick <strong>Allow executing file as program</strong>. Or in a terminal:
+        <pre><code>chmod +x Taleglass-*-x86_64.AppImage</code></pre>
+      </li>
+      <li>Double-click it to start Taleglass.</li>
+    </ol>
+    <p>FFmpeg comes inside the download, so there's nothing else to install. Prefer a normal install with an app menu entry? Take the tarball instead, unpack it and run <code>./install.sh</code>. Taleglass works on Ubuntu 22.04, Debian 12, Fedora 36, Arch and anything newer.</p>
+
+    <h2 id="sign-in">2. Sign in with your Audible account</h2>
+    <ol>
+      <li>Open <strong>Settings</strong> (the cog at the top right) and go to <strong>Audible</strong>.</li>
+      <li>Pick the store you buy from: audible.com, audible.co.uk, audible.de and so on.</li>
+      <li>Press <strong>Sign in with Audible</strong>. A window with Amazon's own sign-in page opens. Sign in as usual, including any two-step check.</li>
+      <li>The window closes by itself and Taleglass reads your library. Nothing needs copying.</li>
+    </ol>
+    <p>Taleglass never sees your password. It only gets the one-time code Amazon hands back at the end, and it shows up under <em>Devices</em> in your Amazon account like a phone would. The sign-in window needs WebKitGTK, which most desktops already have. If it's missing, Taleglass uses Chrome, Chromium, Brave, Edge or Vivaldi instead.</p>
+
+    <h2 id="download">3. Download your books as M4B</h2>
+    <p>Your Audible books appear next to any audiobooks you already have on your computer. Open one and press <strong>Download</strong>. Taleglass:</p>
+    <ol>
+      <li>asks Audible for a download licence for the book,</li>
+      <li>downloads it,</li>
+      <li>turns it into an M4B with the chapter titles, cover and details, without re-encoding the audio.</li>
+    </ol>
+    <p>The file sounds exactly like the original and lands in <code>~/Audiobooks/Author/Title.m4b</code>. It plays in any other player too, and keeps working if you sign out. Long books that Audible sells in several parts are joined into one file.</p>
+
+    <div class="shot">
+      <picture>
+        <source srcset="img/player.webp" type="image/webp">
+        <img src="player.png" width="1360" height="880" alt="Playing an Audible book in Taleglass on Linux, with chapters, speed and sleep timer" loading="lazy">
+      </picture>
+    </div>
+
+    <h2 id="listen">4. Listen, and carry on from your phone</h2>
+    <p>Press play. While you listen, Taleglass tells Audible where you are, so the Audible app on your phone picks up from the same spot. It works the other way too: open a book you've listened to on your phone and Taleglass jumps to where you stopped.</p>
+    <p>Along the way you get chapters, bookmarks with notes, speeds from 0.8× to 2×, a sleep timer, a mini player and a tray icon. Media keys and your desktop's media controls work as well.</p>
+
+    <h2>Buying books</h2>
+    <p>You can browse and search the Audible store in Taleglass, play samples and keep a wishlist. Buying always asks first, and you can pay with a credit or the card saved on your Audible account. The book shows up in your library on its own a few seconds later.</p>
+
+    <h2>Old .aax files</h2>
+    <p>Books downloaded from Audible's website years ago come as .aax files, which need your account's "activation bytes" to play. Enter them in <strong>Settings → Library</strong> and Taleglass plays those files like any other. Books downloaded through Taleglass don't need them.</p>
+
+    <div class="card cta">
+      <h2 style="margin-top:0">Get Taleglass</h2>
+      <p>Free for Linux, Windows and macOS. No account needed for your own audiobooks.</p>
+      <a class="btn" href="./#download">Go to downloads</a>
+    </div>
+  </article>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Taleglass is an independent project. It isn't made by or affiliated with Audible or Amazon. Audible is a trademark of Audible, Inc. Only download books you own, and please don't share the files.</p>
+    <nav aria-label="Footer">
+      <a href="./">Home</a>
+      <a href="https://github.com/Anderzenn/Taleglass">GitHub</a>
+      <a href="https://github.com/Anderzenn/Taleglass/releases">Releases</a>
+      <a href="https://github.com/Anderzenn/Taleglass/issues">Report a problem</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
