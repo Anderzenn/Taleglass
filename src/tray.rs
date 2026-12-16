@@ -60,8 +60,10 @@ mod imp {
             ksni::Category::ApplicationStatus
         }
         fn icon_name(&self) -> String {
-            // Used if the desktop has the icon installed; the pixmap below otherwise.
-            "taleglass".into()
+            // No name, only the picture below. Some trays (Quickshell, which DMS and others are
+            // built on) use the name whenever there is one and show a "missing" icon if the
+            // theme doesn't have it, instead of falling back to the picture.
+            String::new()
         }
         fn icon_pixmap(&self) -> Vec<ksni::Icon> {
             self.icons.clone()
@@ -115,7 +117,7 @@ mod imp {
         let Ok(img) = image::load_from_memory(include_bytes!("../assets/taleglass.png")) else {
             return Vec::new();
         };
-        [22u32, 32, 48, 64]
+        [16u32, 22, 24, 32, 48, 64, 128]
             .iter()
             .map(|&size| {
                 let rgba = img.resize_exact(size, size, image::imageops::FilterType::Lanczos3).to_rgba8();
