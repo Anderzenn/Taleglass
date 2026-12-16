@@ -79,7 +79,7 @@ jobs:
           | Linux (PC), installed into your home folder | \`taleglass-$version-linux-x86_64.tar.gz\` |
           | Linux on 64-bit ARM (Raspberry Pi 4/5, ARM laptops) | \`Taleglass-$version-aarch64.AppImage\` or \`taleglass-$version-linux-aarch64.tar.gz\` |
 
-          Everything Taleglass needs, FFmpeg included, comes in the download.
+          FFmpeg is included, so there's nothing else to install.
 
           - **Windows:** run the installer. If SmartScreen says it protected your PC, choose *More info* and then *Run anyway*.
           - **macOS:** open the disk image and drag Taleglass to Applications. The first time, macOS says it can't check the app for malicious software: open *System Settings → Privacy & Security* and choose *Open Anyway* (on macOS 14 and older, right-click the app and choose *Open*).
