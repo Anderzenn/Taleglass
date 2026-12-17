@@ -92,6 +92,8 @@ jobs:
 
           FFmpeg is included under its own licence (GPL). Its source is available from https://ffmpeg.org.
 
+          [Code signing policy](https://anderzenn.github.io/Taleglass/code-signing.html) · [Privacy](https://anderzenn.github.io/Taleglass/code-signing.html#privacy)
+
           Taleglass is free. If you'd like to support it, you can sponsor it on [thanks.dev](https://thanks.dev/u/gh/anderzenn).
 
           Taleglass is an independent project and isn't affiliated with, endorsed by or sponsored by Amazon or Audible. Amazon and Audible are trademarks of Amazon.com, Inc. or its affiliates.
@@ -150,7 +152,7 @@ jobs:
       - name: Get FFmpeg
         if: needs.plan.outputs.package == 'true'
         run: |
-          curl -fsSL -o ffmpeg.tar.xz https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-${{ matrix.ffmpeg }}-static.tar.xz
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o ffmpeg.tar.xz https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-${{ matrix.ffmpeg }}-static.tar.xz
           mkdir ffmpeg-static
           tar -xf ffmpeg.tar.xz -C ffmpeg-static --strip-components=1
           ffmpeg-static/ffmpeg -hide_banner -version | head -1
@@ -193,7 +195,7 @@ jobs:
           exec "$here/usr/bin/taleglass" "$@"
           APPRUN
           chmod +x "$app/AppRun"
-          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.arch }}.AppImage
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.arch }}.AppImage
           chmod +x appimagetool
           ./appimagetool --no-appstream "$app" "Taleglass-$version-$ARCH.AppImage"
           sha256sum "Taleglass-$version-$ARCH.AppImage" > "Taleglass-$version-$ARCH.AppImage.sha256"
@@ -220,6 +222,7 @@ jobs:
     runs-on: windows-2022
     permissions:
       contents: write
+      actions: read
     defaults:
       run:
         shell: bash
@@ -239,7 +242,7 @@ jobs:
 
       - name: Get FFmpeg
         run: |
-          curl -fsSL -o ffmpeg.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o ffmpeg.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
           7z x -y -offmpeg-win ffmpeg.zip > /dev/null
           dir=$(dirname "$(find ffmpeg-win -name ffmpeg.exe | head -1)")
           mkdir -p dist/windows
@@ -248,10 +251,47 @@ jobs:
           [ -n "$lic" ] && cp "$lic" dist/windows/FFMPEG-LICENSE.txt
           dist/windows/ffmpeg.exe -hide_banner -version | head -1
 
+      # Releases are code signed through SignPath (free for open source, certificate by the SignPath
+      # Foundation) once the repository variable SIGNPATH_ORGANIZATION_ID and the secret
+      # SIGNPATH_API_TOKEN are set. Without them, or for builds that aren't releases, this is skipped.
+      # Each signing request waits for a manual approval on signpath.io.
+      - name: Collect the programs
+        run: |
+          mkdir -p unsigned
+          cp target/release/taleglass.exe target/release/taleglass-login.exe unsigned/
+
+      - name: Upload the programs for signing
+        id: upload-app
+        if: needs.plan.outputs.release == 'true' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: taleglass-windows-unsigned
+          path: unsigned/
+
+      - name: Sign the programs
+        if: steps.upload-app.outcome == 'success'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT || 'Taleglass' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY || 'release-signing' }}
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.upload-app.outputs.artifact-id }}
+          parameters: |
+            version: "${{ needs.plan.outputs.version }}"
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signed
+
+      - name: Use the signed programs
+        if: steps.upload-app.outcome == 'success'
+        run: cp signed/taleglass.exe signed/taleglass-login.exe unsigned/
+
       - name: Package installer
         run: |
           version="${{ needs.plan.outputs.version }}"
-          cp target/release/taleglass.exe target/release/taleglass-login.exe dist/windows/
+          cp unsigned/taleglass.exe unsigned/taleglass-login.exe dist/windows/
           cp README.md dist/windows/README.md
           cp ui/fonts/OFL.txt dist/windows/FONTS-LICENSE.txt
           cp LICENSE dist/windows/LICENSE.txt
@@ -267,7 +307,38 @@ jobs:
             iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
           fi
           "$iscc" -DVersion="$version" -DSource="$(cygpath -w "$PWD/dist/windows")" -O"$(cygpath -w "$PWD")" packaging/windows/taleglass.iss
-          sha256sum "Taleglass-$version-windows-x64-setup.exe" > "Taleglass-$version-windows-x64-setup.exe.sha256"
+
+      - name: Upload the installer for signing
+        id: upload-setup
+        if: steps.upload-app.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          path: Taleglass-${{ needs.plan.outputs.version }}-windows-x64-setup.exe
+          archive: false
+
+      - name: Sign the installer
+        if: steps.upload-setup.outcome == 'success'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT || 'Taleglass' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY || 'release-signing' }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.upload-setup.outputs.artifact-id }}
+          parameters: |
+            version: "${{ needs.plan.outputs.version }}"
+          skip-decompress: true
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signed-setup
+
+      - name: Checksum
+        run: |
+          version="${{ needs.plan.outputs.version }}"
+          setup="Taleglass-$version-windows-x64-setup.exe"
+          if [ -f "signed-setup/$setup" ]; then cp "signed-setup/$setup" "$setup"; fi
+          sha256sum "$setup" > "$setup.sha256"
           ls -la Taleglass-*
 
       - name: Attach to the release
@@ -303,7 +374,7 @@ jobs:
           mkdir -p ffmpeg-mac/arm64 ffmpeg-mac/amd64
           for arch in arm64 amd64; do
             for tool in ffmpeg ffprobe; do
-              curl -fsSL -o "$tool-$arch.zip" "https://ffmpeg.martin-riedl.de/redirect/latest/macos/$arch/release/$tool.zip"
+              curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o "$tool-$arch.zip" "https://ffmpeg.martin-riedl.de/redirect/latest/macos/$arch/release/$tool.zip"
               unzip -oq "$tool-$arch.zip" -d "ffmpeg-mac/$arch"
             done
           done

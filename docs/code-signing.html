@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code signing policy and privacy · Taleglass</title>
+<meta name="description" content="How Taleglass releases are signed, who can approve them, and what Taleglass sends over the network.">
+<link rel="canonical" href="https://anderzenn.github.io/Taleglass/code-signing.html">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#07080c">
+<meta name="color-scheme" content="dark">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Taleglass">
+<meta property="og:title" content="Taleglass code signing policy and privacy">
+<meta property="og:description" content="How Taleglass releases are signed and what it sends over the network.">
+<meta property="og:url" content="https://anderzenn.github.io/Taleglass/code-signing.html">
+<meta property="og:image" content="https://anderzenn.github.io/Taleglass/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preload" href="fonts/geist-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="img/icon.svg" alt="" width="28" height="28">Taleglass</a>
+    <nav aria-label="Main">
+      <a href="./#features">Features</a>
+      <a href="./#faq">FAQ</a>
+      <a href="https://github.com/Anderzenn/Taleglass">GitHub</a>
+      <a class="btn small" href="./#download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="article">
+  <article class="narrow">
+    <p class="crumbs"><a href="./">Taleglass</a> › Code signing policy</p>
+    <h1>Code signing policy</h1>
+    <p>Free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
+    <p>The Windows programs and installer are built from the source in the <a href="https://github.com/Anderzenn/Taleglass">GitHub repository</a> by GitHub Actions, then signed. Each release is approved by hand before it's signed. FFmpeg comes with the download as an unchanged upstream build from <a href="https://www.gyan.dev/ffmpeg/builds/">gyan.dev</a>.</p>
+
+    <h2>Team</h2>
+    <ul>
+      <li>Committers and reviewers: <a href="https://github.com/Anderzenn">Anderzenn</a></li>
+      <li>Approvers: <a href="https://github.com/Anderzenn">Anderzenn</a></li>
+    </ul>
+    <p>Changes from anyone else come in as pull requests and are reviewed before they're merged.</p>
+
+    <h2 id="privacy">Privacy</h2>
+    <p>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.</p>
+    <p>In practice, Taleglass connects to:</p>
+    <ul>
+      <li><strong>GitHub</strong>, to check for and download updates. This happens once an hour and can be turned off in Settings → About.</li>
+      <li><strong>Audible and Amazon</strong>, only after you sign in: for your library, listening position, the store, cover images and downloads. Signing out stops it.</li>
+    </ul>
+    <p>There's no analytics, tracking or crash reporting. Your library, settings and sign-in stay on your computer.</p>
+  </article>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Taleglass is an independent project and isn't affiliated with, endorsed by or sponsored by Amazon or Audible. Amazon and Audible are trademarks of Amazon.com, Inc. or its affiliates. Only download books you own, and please don't share the files.</p>
+    <nav aria-label="Footer">
+      <a href="./">Home</a>
+      <a href="https://github.com/Anderzenn/Taleglass">GitHub</a>
+      <a href="https://github.com/Anderzenn/Taleglass/releases">Releases</a>
+      <a href="https://github.com/Anderzenn/Taleglass/blob/main/LICENSE">MIT licence</a>
+      <a href="code-signing.html">Code signing policy</a>
+      <a href="code-signing.html#privacy">Privacy</a>
+      <a href="https://thanks.dev/u/gh/anderzenn">Sponsor</a>
+      <a href="https://github.com/Anderzenn/Taleglass/issues">Report a problem</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

@@ -4,6 +4,7 @@ fn main() {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("../assets/taleglass.ico");
         res.set("ProductName", "Taleglass");
+        res.set("ProductVersion", env!("CARGO_PKG_VERSION"));
         res.set("FileDescription", "Taleglass sign-in window");
         res.set("CompanyName", "Anderzenn");
         res.set("LegalCopyright", "Anderzenn. Not affiliated with Amazon or Audible.");

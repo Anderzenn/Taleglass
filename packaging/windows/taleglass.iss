@@ -21,6 +21,7 @@ VersionInfoVersion={#Version}
 VersionInfoCompany=Anderzenn
 VersionInfoDescription=Taleglass installer
 VersionInfoProductName=Taleglass
+VersionInfoProductTextVersion={#Version}
 VersionInfoCopyright=Anderzenn. Not affiliated with Amazon or Audible.
 AppComments=Taleglass is an independent project and isn't affiliated with, endorsed by or sponsored by Amazon or Audible.
 DefaultDirName={autopf}\Taleglass

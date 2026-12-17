@@ -125,6 +125,15 @@ Older `.aax` files play once you enter your activation bytes in **Settings → L
 Bumping `version` in `Cargo.toml` and `login/Cargo.toml` and pushing to `main` builds and
 publishes a release. Add a `VT_API_KEY` secret to have the files scanned on VirusTotal.
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org). [Anderzenn](https://github.com/Anderzenn) reviews
+changes and approves each release before it's signed.
+
+Taleglass only connects to GitHub (update checks, which can be turned off) and, once you sign in,
+Audible. See [privacy](https://anderzenn.github.io/Taleglass/code-signing.html#privacy).
+
 ## Legal
 
 Taleglass is an independent project. It isn't affiliated with, endorsed by or sponsored by Amazon
