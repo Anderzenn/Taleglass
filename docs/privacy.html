@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Code signing policy and privacy · Taleglass</title>
-<meta name="description" content="How Taleglass releases are signed, who can approve them, and what Taleglass sends over the network.">
-<link rel="canonical" href="https://anderzenn.github.io/Taleglass/code-signing.html">
+<title>Privacy · Taleglass</title>
+<meta name="description" content="What Taleglass sends over the network, and to whom.">
+<link rel="canonical" href="https://anderzenn.github.io/Taleglass/privacy.html">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#07080c">
 <meta name="color-scheme" content="dark">
 
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Taleglass">
-<meta property="og:title" content="Taleglass code signing policy and privacy">
-<meta property="og:description" content="How Taleglass releases are signed and what it sends over the network.">
-<meta property="og:url" content="https://anderzenn.github.io/Taleglass/code-signing.html">
+<meta property="og:title" content="Taleglass privacy">
+<meta property="og:description" content="What Taleglass sends over the network, and to whom.">
+<meta property="og:url" content="https://anderzenn.github.io/Taleglass/privacy.html">
 <meta property="og:image" content="https://anderzenn.github.io/Taleglass/img/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -44,21 +44,9 @@
 
 <main id="main" class="article">
   <article class="narrow">
-    <p class="crumbs"><a href="./">Taleglass</a> › Code signing policy</p>
-    <h1>Code signing policy</h1>
-    <p>Free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
-    <p>The Windows programs and installer are built from the source in the <a href="https://github.com/Anderzenn/Taleglass">GitHub repository</a> by GitHub Actions, then signed. Each release is approved by hand before it's signed. FFmpeg comes with the download as an unchanged upstream build from <a href="https://www.gyan.dev/ffmpeg/builds/">gyan.dev</a>.</p>
-
-    <h2>Team</h2>
-    <ul>
-      <li>Committers and reviewers: <a href="https://github.com/Anderzenn">Anderzenn</a></li>
-      <li>Approvers: <a href="https://github.com/Anderzenn">Anderzenn</a></li>
-    </ul>
-    <p>Changes from anyone else come in as pull requests and are reviewed before they're merged.</p>
-
-    <h2 id="privacy">Privacy</h2>
-    <p>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.</p>
-    <p>In practice, Taleglass connects to:</p>
+    <p class="crumbs"><a href="./">Taleglass</a> › Privacy</p>
+    <h1 id="privacy">Privacy</h1>
+    <p>Taleglass only connects to:</p>
     <ul>
       <li><strong>GitHub</strong>, to check for and download updates. This happens once an hour and can be turned off in Settings → About.</li>
       <li><strong>Audible and Amazon</strong>, only after you sign in: for your library, listening position, the store, cover images and downloads. Signing out stops it.</li>
@@ -75,8 +63,7 @@
       <a href="https://github.com/Anderzenn/Taleglass">GitHub</a>
       <a href="https://github.com/Anderzenn/Taleglass/releases">Releases</a>
       <a href="https://github.com/Anderzenn/Taleglass/blob/main/LICENSE">GPL-3.0 licence</a>
-      <a href="code-signing.html">Code signing policy</a>
-      <a href="code-signing.html#privacy">Privacy</a>
+      <a href="privacy.html">Privacy</a>
       <a href="https://thanks.dev/u/gh/anderzenn">Sponsor</a>
       <a href="https://github.com/Anderzenn/Taleglass/issues">Report a problem</a>
     </nav>
