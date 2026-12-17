@@ -88,7 +88,7 @@ def main():
     out = []
     out.append(
         "Third-party software in Taleglass\n\n"
-        "Taleglass itself is released under the MIT License (see LICENSE). It is an independent\n"
+        "Taleglass itself is released under the GNU GPL, version 3 or later (see LICENSE). It is an independent\n"
         "project and isn't affiliated with, endorsed by or sponsored by Amazon or Audible. Amazon\n"
         "and Audible are trademarks of Amazon.com, Inc. or its affiliates.\n\n"
         "Taleglass is built with the software below. Each part keeps its own licence.\n"

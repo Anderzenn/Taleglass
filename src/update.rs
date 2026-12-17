@@ -3,8 +3,8 @@
 //! How an update is put in place depends on how Taleglass was installed:
 //! - AppImage: the new AppImage replaces the old file straight away.
 //! - Linux tarball (install.sh): the new tarball is unpacked and its install.sh is run.
-//! - Windows installer: the new installer runs silently once Taleglass has quit.
-//! - macOS app: a small script swaps the .app bundle once Taleglass has quit.
+//! - Windows installer and macOS app: a helper (see `crate::updater`) installs it once
+//!   Taleglass has quit, showing a small window while it works.
 //!
 //! Anything else (a build from source, a distribution package) only gets told that a
 //! new version is out, with a link to the releases page.
@@ -181,6 +181,8 @@ pub fn download(asset: &Asset, dir: &Path, cancel: &AtomicBool, mut progress: im
     }
 
     fs::create_dir_all(dir)?;
+    // Left over from the last update (Windows can't delete a program while it runs).
+    let _ = fs::remove_file(dir.join("taleglass-updater.exe"));
     let dest = dir.join(&asset.name);
     let part = dir.join(format!("{}.part", asset.name));
     let resp = agent().get(&asset.url).call().context("download failed")?;
@@ -257,54 +259,32 @@ pub fn apply_now(kind: &Kind, file: &Path) -> Result<()> {
     }
 }
 
-/// For the installers that can't replace a running program: start the work that
-/// finishes the update once this process has exited. Call it right before exiting.
-pub fn apply_on_exit(kind: &Kind, file: &Path, relaunch: bool) -> Result<()> {
-    match kind {
-        Kind::WindowsInstaller(_) => {
-            let mut c = Command::new(file);
-            c.args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"]);
-            if relaunch {
-                c.arg("/RELAUNCH");
-            }
-            c.spawn().context("couldn't start the installer")?;
-            Ok(())
+/// For the installers that can't replace a running program: start the helper that shows a small
+/// window, waits for this process to exit, installs `file` and (if asked) starts the new version.
+/// Call it right before exiting.
+pub fn apply_on_exit(kind: &Kind, file: &Path, version: &str, relaunch: bool) -> Result<()> {
+    let (mode, target, helper) = match kind {
+        Kind::WindowsInstaller(dir) => {
+            // The installer has to replace taleglass.exe, so the helper runs from a copy of it.
+            let helper = file.with_file_name("taleglass-updater.exe");
+            fs::copy(std::env::current_exe()?, &helper).context("couldn't prepare the updater")?;
+            (crate::updater::Mode::Windows, dir.clone(), helper)
         }
-        Kind::MacApp(app) => {
-            let script = file.with_extension("sh");
-            fs::write(&script, MAC_SCRIPT)?;
-            Command::new("/bin/sh")
-                .arg(&script)
-                .arg(std::process::id().to_string())
-                .arg(file)
-                .arg(app)
-                .arg(if relaunch { "1" } else { "0" })
-                .spawn()
-                .context("couldn't start the updater")?;
-            Ok(())
-        }
-        _ => Ok(()),
-    }
+        // On macOS the bundle can be swapped while this program is still running from it.
+        Kind::MacApp(app) => (crate::updater::Mode::Macos, app.clone(), std::env::current_exe()?),
+        _ => return Ok(()),
+    };
+    let job = crate::updater::Job {
+        mode,
+        version: version.to_string(),
+        pid: std::process::id(),
+        relaunch,
+        file: file.to_path_buf(),
+        target,
+    };
+    Command::new(helper).args(job.to_args()).spawn().context("couldn't start the updater")?;
+    Ok(())
 }
-
-/// Waits for Taleglass to exit, then swaps the .app bundle for the one in the disk image.
-const MAC_SCRIPT: &str = r#"#!/bin/sh
-pid="$1"; dmg="$2"; app="$3"; relaunch="$4"
-while kill -0 "$pid" 2>/dev/null; do sleep 0.5; done
-mnt=$(mktemp -d)
-if hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null; then
-    rm -rf "$app.old"
-    if mv "$app" "$app.old" && ditto "$mnt/Taleglass.app" "$app"; then
-        rm -rf "$app.old"
-    else
-        rm -rf "$app"; mv "$app.old" "$app"
-    fi
-    hdiutil detach "$mnt" >/dev/null 2>&1
-fi
-rmdir "$mnt" 2>/dev/null
-rm -f "$dmg" "$0"
-[ "$relaunch" = 1 ] && open "$app"
-"#;
 
 /// Start the (already updated) program again. Call it right before exiting.
 pub fn relaunch(kind: &Kind) {

@@ -1,5 +1,6 @@
 //! Signing in through a Chromium-based browser that's already installed (Edge, Chrome,
-//! Brave, Chromium, Vivaldi), for when the built-in sign-in window can't run.
+//! Brave, Chromium, Vivaldi). This is how Windows signs in (Edge comes with Windows), and
+//! what Linux and macOS fall back to when the built-in sign-in window can't run.
 //!
 //! The browser runs as a separate app window with its own temporary profile and a debugging
 //! port open on this computer only. Taleglass asks that port which page the window shows,

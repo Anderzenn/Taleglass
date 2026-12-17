@@ -1675,8 +1675,9 @@ impl App {
         let pending = auth::start_login(code);
         self.close_login_window();
         self.state().set_audible_status("".into());
-        // Sign in inside our own window when the helper works; else in a browser window we can
-        // watch; and only as a last resort in the default browser, with the address pasted back.
+        // Sign in inside our own window when the helper works (Linux and macOS); else in a
+        // browser window we can watch (always Edge on Windows); and only as a last resort in the
+        // default browser, with the address pasted back.
         self.login_browser_tried = false;
         if !self.open_login_window(&pending.url) && !self.open_browser_login(&pending.url) {
             open_in_browser(&pending.url);
@@ -1687,6 +1688,11 @@ impl App {
 
     /// Start the sign-in window. Returns false when it isn't available.
     fn open_login_window(&mut self, url: &str) -> bool {
+        // Windows signs in through Edge instead, which every copy of Windows 10 and 11 has
+        // (see browser_login). Only Linux and macOS ship the sign-in window.
+        if cfg!(windows) {
+            return false;
+        }
         let Some(helper) = login_helper() else { return false };
         let data = self.paths.cache_dir.join("signin-window");
         let _ = std::fs::remove_dir_all(&data);

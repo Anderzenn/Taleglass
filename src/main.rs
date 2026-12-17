@@ -12,6 +12,7 @@ mod media_keys;
 mod player;
 mod tray;
 mod update;
+mod updater;
 mod util;
 
 use anyhow::Result;
@@ -22,6 +23,11 @@ slint::include_modules!();
 
 fn main() -> Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("taleglass=info")).init();
+
+    // Started by an update to install the new version (see updater.rs).
+    if let Some(job) = updater::Job::from_args() {
+        return updater::run(job);
+    }
 
     let paths = config::Paths::new()?;
     if instance::signal_running(&paths.data_dir) {

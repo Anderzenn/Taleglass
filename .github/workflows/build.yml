@@ -237,8 +237,9 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup default stable
 
+      # Only the player: on Windows, signing in uses Edge rather than the taleglass-login window.
       - name: Build
-        run: cargo build --workspace --release --locked
+        run: cargo build --release --locked
 
       - name: Get FFmpeg
         timeout-minutes: 20
@@ -261,12 +262,12 @@ jobs:
       # Foundation) once the repository variable SIGNPATH_ORGANIZATION_ID and the secret
       # SIGNPATH_API_TOKEN are set. Without them, or for builds that aren't releases, this is skipped.
       # Each signing request waits for a manual approval on signpath.io.
-      - name: Collect the programs
+      - name: Collect the program
         run: |
           mkdir -p unsigned
-          cp target/release/taleglass.exe target/release/taleglass-login.exe unsigned/
+          cp target/release/taleglass.exe unsigned/
 
-      - name: Upload the programs for signing
+      - name: Upload the program for signing
         id: upload-app
         if: needs.plan.outputs.release == 'true' && vars.SIGNPATH_ORGANIZATION_ID != ''
         uses: actions/upload-artifact@v7
@@ -274,7 +275,7 @@ jobs:
           name: taleglass-windows-unsigned
           path: unsigned/
 
-      - name: Sign the programs
+      - name: Sign the program
         if: steps.upload-app.outcome == 'success'
         uses: signpath/github-action-submit-signing-request@v3
         with:
@@ -290,14 +291,14 @@ jobs:
           wait-for-completion-timeout-in-seconds: 7200
           output-artifact-directory: signed
 
-      - name: Use the signed programs
+      - name: Use the signed program
         if: steps.upload-app.outcome == 'success'
-        run: cp signed/taleglass.exe signed/taleglass-login.exe unsigned/
+        run: cp signed/taleglass.exe unsigned/
 
       - name: Package installer
         run: |
           version="${{ needs.plan.outputs.version }}"
-          cp unsigned/taleglass.exe unsigned/taleglass-login.exe dist/windows/
+          cp unsigned/taleglass.exe dist/windows/
           cp README.md dist/windows/README.md
           cp ui/fonts/OFL.txt dist/windows/FONTS-LICENSE.txt
           cp LICENSE dist/windows/LICENSE.txt

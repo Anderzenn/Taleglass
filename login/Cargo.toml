@@ -1,8 +1,8 @@
 [package]
 name = "taleglass-login"
-version = "0.5.7"
+version = "0.5.8"
 edition = "2021"
-license = "MIT"
+license = "GPL-3.0-or-later"
 repository = "https://github.com/Anderzenn/Taleglass"
 description = "Small window that shows Amazon's sign-in page for Taleglass"
 publish = false

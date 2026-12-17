@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use super::{post, with_app, App};
 use crate::update::{self, Kind, Release};
-use crate::AppState;
+use crate::{AppState, OsKind, Theme, UpdateWindow};
 
 /// How often to look for a new version while Taleglass stays open.
 const EVERY: Duration = Duration::from_secs(60 * 60);
@@ -36,11 +36,24 @@ pub struct Updates {
     pub last_check: Option<Instant>,
     pub restart: bool,
     cancel: Arc<AtomicBool>,
+    /// The window shown while restarting into the new version.
+    splash: Option<UpdateWindow>,
+    /// "Restart to update" was pressed: the splash is up and Taleglass quits once the newest
+    /// version is ready. Holds the update that was already downloaded, to fall back on.
+    restarting: Option<(Release, PathBuf)>,
 }
 
 impl Default for Updates {
     fn default() -> Self {
-        Updates { kind: Kind::detect(), phase: Phase::Idle, last_check: None, restart: false, cancel: Arc::default() }
+        Updates {
+            kind: Kind::detect(),
+            phase: Phase::Idle,
+            last_check: None,
+            restart: false,
+            cancel: Arc::default(),
+            splash: None,
+            restarting: None,
+        }
     }
 }
 
@@ -52,7 +65,7 @@ impl App {
             return;
         }
         let wait = match self.updates.phase {
-            Phase::Idle | Phase::UpToDate | Phase::Available(_) => EVERY,
+            Phase::Idle | Phase::UpToDate | Phase::Available(_) | Phase::Ready(..) => EVERY,
             Phase::Failed(_) => RETRY,
             _ => return,
         };
@@ -66,12 +79,12 @@ impl App {
     }
 
     pub(super) fn check_for_update(&mut self, by_hand: bool) {
-        if matches!(self.updates.phase, Phase::Checking | Phase::Downloading(..) | Phase::Ready(..)) {
+        if matches!(self.updates.phase, Phase::Checking | Phase::Downloading(..)) || self.updates.restarting.is_some() {
             return;
         }
         self.updates.last_check = Some(Instant::now());
-        // Keep showing a found update while looking again in the background.
-        if by_hand || !matches!(self.updates.phase, Phase::Available(_)) {
+        // Keep showing a found (or downloaded) update while looking again in the background.
+        if !matches!(self.updates.phase, Phase::Available(_) | Phase::Ready(..)) {
             self.updates.phase = Phase::Checking;
             self.show_update();
         }
@@ -87,6 +100,22 @@ impl App {
             Phase::Available(r) => Some(r.version.clone()),
             _ => None,
         };
+        // Already downloaded: only a version newer than that one is news.
+        if let Phase::Ready(ready, _) = &self.updates.phase {
+            match result {
+                Ok(Some(r)) if update::is_newer(&r.version, &ready.version) => {
+                    log::info!("Taleglass {} is available (instead of {})", r.version, ready.version);
+                    if self.updates.kind.can_install() && r.asset.is_some() && self.settings.auto_update {
+                        self.updates.phase = Phase::Available(r);
+                        self.download_update();
+                    }
+                }
+                _ if by_hand => self.toast(&format!("Taleglass {} is the newest version.", ready.version)),
+                _ => {}
+            }
+            self.show_update();
+            return;
+        }
         match result {
             Ok(None) => self.updates.phase = Phase::UpToDate,
             Ok(Some(r)) => {
@@ -151,6 +180,19 @@ impl App {
     }
 
     fn update_downloaded(&mut self, r: Release, result: anyhow::Result<PathBuf>) {
+        if self.updates.restarting.is_some() {
+            match result {
+                Ok(file) => self.updates.phase = Phase::Ready(r, file),
+                Err(e) => {
+                    log::warn!("couldn't get {}: {e:#}; installing the one already downloaded", r.version);
+                    if let Some((r, f)) = self.updates.restarting.clone() {
+                        self.updates.phase = Phase::Ready(r, f);
+                    }
+                }
+            }
+            self.finish_restart();
+            return;
+        }
         match result {
             Ok(file) => {
                 self.toast(&format!("Taleglass {} is ready. Restart to use it.", r.version));
@@ -187,28 +229,105 @@ impl App {
         }
     }
 
+    /// Show the splash, make sure the newest version is the one that gets installed, then quit
+    /// and let the update finish (see `finish_update`).
     fn restart_to_update(&mut self) {
-        if matches!(self.updates.phase, Phase::Ready(..)) {
-            self.updates.restart = true;
-            self.quit();
+        let Phase::Ready(r, file) = self.updates.phase.clone() else { return };
+        if self.updates.restarting.is_some() {
+            return;
+        }
+        self.updates.restarting = Some((r.clone(), file));
+        self.open_splash(&r.version);
+        self.splash_status("Checking for the newest version…", -1.0);
+        let kind = self.updates.kind.clone();
+        thread::spawn(move || {
+            let result = update::check(&kind);
+            post(move |a| a.restart_checked(r, result));
+        });
+    }
+
+    fn restart_checked(&mut self, ready: Release, result: anyhow::Result<Option<Release>>) {
+        match result {
+            Ok(Some(newer)) if update::is_newer(&newer.version, &ready.version) && newer.asset.is_some() => {
+                log::info!("restarting into {} instead of {}", newer.version, ready.version);
+                if let Some(w) = &self.updates.splash {
+                    w.set_heading(format!("Updating to {}", newer.version).into());
+                }
+                self.updates.phase = Phase::Available(newer);
+                self.download_update();
+            }
+            // Offline, or nothing newer: install what's already here.
+            _ => self.finish_restart(),
+        }
+    }
+
+    fn finish_restart(&mut self) {
+        let Phase::Ready(r, _) = &self.updates.phase else { return };
+        let text = if self.updates.kind.applies_while_running() {
+            format!("Starting Taleglass {}…", r.version)
+        } else {
+            "Closing Taleglass…".to_string()
+        };
+        self.splash_status(&text, -1.0);
+        self.updates.restart = true;
+        // Give the splash a moment to draw before the windows go.
+        slint::Timer::single_shot(Duration::from_millis(400), || {
+            with_app(|a| a.quit());
+        });
+    }
+
+    fn open_splash(&mut self, version: &str) {
+        let Ok(w) = UpdateWindow::new() else { return };
+        w.global::<Theme>().set_platform(self.state_platform());
+        w.set_heading(format!("Updating to {version}").into());
+        w.window().on_close_requested(|| slint::CloseRequestResponse::KeepWindowShown);
+        // Over the middle of whichever window is open.
+        let from = if self.main.window().is_visible() { self.main.window() } else { self.compact.window() };
+        let (pos, size, scale) = (from.position(), from.size(), from.scale_factor());
+        let (sw, sh) = ((440.0 * scale) as i32, (236.0 * scale) as i32);
+        let at =
+            slint::PhysicalPosition::new(pos.x + (size.width as i32 - sw) / 2, pos.y + (size.height as i32 - sh) / 2);
+        if size.width > 0 {
+            w.window().set_position(at);
+            std::env::set_var(crate::updater::POSITION_VAR, format!("{},{}", at.x, at.y));
+        }
+        let _ = self.main.hide();
+        let _ = self.compact.hide();
+        let _ = w.show();
+        self.updates.splash = Some(w);
+    }
+
+    fn state_platform(&self) -> OsKind {
+        self.main.global::<Theme>().get_platform()
+    }
+
+    fn splash_status(&self, text: &str, progress: f32) {
+        if let Some(w) = &self.updates.splash {
+            w.set_status(text.into());
+            w.set_progress(progress);
         }
     }
 
     /// Run at exit: finish an update that's waiting, and start the new version if asked.
     pub(super) fn finish_update(&mut self) {
-        let Phase::Ready(_, file) = &self.updates.phase else { return };
+        let Phase::Ready(r, file) = &self.updates.phase else { return };
         let kind = &self.updates.kind;
         if kind.applies_while_running() {
             if self.updates.restart {
                 update::relaunch(kind);
             }
-        } else if let Err(e) = update::apply_on_exit(kind, file, self.updates.restart) {
+        } else if let Err(e) = update::apply_on_exit(kind, file, &r.version, self.updates.restart) {
             log::warn!("couldn't install the update: {e:#}");
         }
     }
 
     pub(super) fn show_update(&self) {
         let u = &self.updates;
+        if u.restarting.is_some() {
+            if let Phase::Downloading(r, p) = &u.phase {
+                self.splash_status(&format!("Downloading Taleglass {}… {:.0}%", r.version, p * 100.0), *p);
+            }
+        }
         let (phase, text, progress, version) = match &u.phase {
             Phase::Idle => (0, String::new(), 0.0, String::new()),
             Phase::Checking => (1, "Checking for updates…".to_string(), 0.0, String::new()),

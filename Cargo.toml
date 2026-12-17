@@ -1,8 +1,8 @@
 [package]
 name = "taleglass"
-version = "0.5.7"
+version = "0.5.8"
 edition = "2021"
-license = "MIT"
+license = "GPL-3.0-or-later"
 repository = "https://github.com/Anderzenn/Taleglass"
 description = "An audiobook player for Linux with Audible library support"
 readme = "README.md"

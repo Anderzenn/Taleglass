@@ -989,3 +989,94 @@ export component CompactWindow inherits Window {
         }
     }
 }
+
+// Shown while Taleglass restarts into a new version: first by Taleglass itself (checking and
+// downloading), then by a small helper copy while the installer runs (see src/updater.rs).
+export component UpdateWindow inherits Window {
+    title: "Updating Taleglass";
+    icon: @image-url("../assets/taleglass.png");
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: Theme.font;
+    width: 440px;
+    height: 236px;
+
+    in property <string> heading: "Updating Taleglass";
+    in property <string> status;
+    // 0 to 1, or below 0 while there's no way to tell how far along it is.
+    in property <float> progress: -1;
+    in property <bool> failed;
+
+    Rectangle {
+        border-radius: 22px;
+        background: #0E0F15;
+        border-width: 1px;
+        border-color: Theme.line-strong;
+        clip: true;
+        Orb {
+            x: -120px;
+            y: -150px;
+            width: 420px;
+            height: 360px;
+            tint: #C4572E;
+            strength: 0.45;
+        }
+
+        VerticalLayout {
+            padding: 32px;
+            spacing: 0px;
+            alignment: center;
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                AppMark { y: (parent.height - self.height) / 2; }
+                Text {
+                    text: "Taleglass";
+                    font-size: 17px;
+                    font-weight: 600;
+                    color: Theme.ink;
+                    vertical-alignment: center;
+                }
+            }
+            Rectangle { height: 26px; }
+            Text {
+                text: root.heading;
+                font-size: 22px;
+                font-weight: 600;
+                color: Theme.ink;
+                overflow: elide;
+            }
+            Rectangle { height: 8px; }
+            Text {
+                text: root.status;
+                font-size: 14px;
+                color: root.failed ? #FF9C8A : Theme.ink-4;
+                wrap: word-wrap;
+                min-height: 20px;
+            }
+            Rectangle { height: 20px; }
+            Rectangle {
+                height: 6px;
+                border-radius: 3px;
+                background: Theme.track;
+                clip: true;
+                opacity: root.failed ? 0 : 1;
+                if root.progress >= 0: Rectangle {
+                    x: 0;
+                    width: parent.width * clamp(root.progress, 0, 1);
+                    border-radius: 3px;
+                    background: Theme.accent;
+                    animate width { duration: 200ms; }
+                }
+                // Sliding bar while the length isn't known.
+                if root.progress < 0: Rectangle {
+                    width: parent.width * 0.3;
+                    x: (parent.width * 1.3) * (mod(animation-tick() / 1400ms, 1)) - self.width;
+                    border-radius: 3px;
+                    background: Theme.accent;
+                }
+            }
+        }
+    }
+}

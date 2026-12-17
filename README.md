@@ -140,8 +140,9 @@ Taleglass is an independent project. It isn't affiliated with, endorsed by or sp
 or Audible, which are trademarks of Amazon.com, Inc. or its affiliates. Only download books you
 own, and don't share them.
 
-Released under the [MIT License](LICENSE), without warranty. Bundled software keeps its own
-licence; see `THIRD-PARTY-NOTICES.txt` in each download or **Settings → About → Licences**.
+Copyright © 2026 Anderzenn. Released under the [GNU GPL, version 3 or later](LICENSE), without
+warranty. Bundled software keeps its own licence; see `THIRD-PARTY-NOTICES.txt` in each download
+or **Settings → About → Licences**.
 
 Built with [Rust](https://www.rust-lang.org), [Slint](https://slint.dev),
 [FFmpeg](https://ffmpeg.org), [Geist](https://vercel.com/font) and [Lucide](https://lucide.dev).
