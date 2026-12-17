@@ -22,16 +22,6 @@ component NavItem inherits Rectangle {
     animate background { duration: 160ms; }
     accessible-role: button;
     accessible-label: text;
-    // A small accent mark on the current item.
-    Rectangle {
-        x: 0px;
-        y: (parent.height - self.height) / 2;
-        width: 3px;
-        height: root.current ? 18px : 0px;
-        border-radius: 2px;
-        background: Theme.accent;
-        animate height { duration: 220ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
-    }
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;
@@ -71,6 +61,87 @@ component NavItem inherits Rectangle {
         mouse-cursor: pointer;
         clicked => {
             root.clicked();
+        }
+    }
+}
+
+// Who is signed in to Audible, with sign in and sign out one click away.
+component AccountCard inherits Rectangle {
+    height: 56px;
+    border-radius: 14px;
+    background: ta.has-hover ? #FFFFFF12 : #FFFFFF0A;
+    animate background { duration: 160ms; }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            AppState.settings-section = 3;
+            AppState.navigate(Page.settings);
+        }
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 8px;
+        spacing: 10px;
+        alignment: stretch;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 32px;
+                height: 32px;
+                border-radius: 16px;
+                background: AppState.audible-connected ? Theme.accent-soft : #FFFFFF14;
+                if AppState.audible-connected: Text {
+                    text: AppState.audible-initial;
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: Theme.accent-hover;
+                }
+                if !AppState.audible-connected: Icon {
+                    data: Icons.user;
+                    size: 16px;
+                    tint: Theme.ink-4;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 1px;
+            Text {
+                text: AppState.audible-connected ? AppState.audible-name : "Not signed in";
+                font-size: 13px;
+                font-weight: 500;
+                color: Theme.ink;
+                overflow: elide;
+            }
+            Text {
+                text: AppState.audible-connected ? AppState.audible-store : "Audible";
+                font-size: 11px;
+                color: Theme.ink-5;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            if AppState.audible-connected: IconBtn {
+                icon: Icons.log-out;
+                label: "Sign out";
+                clicked => {
+                    AppState.audible-sign-out();
+                }
+            }
+            if !AppState.audible-connected: Btn {
+                kind: "primary";
+                h: Theme.h-sm;
+                text: "Sign in";
+                text-size: 12px;
+                pad: 12px;
+                clicked => {
+                    AppState.settings-section = 3;
+                    AppState.navigate(Page.settings);
+                    AppState.audible-start-login(AppState.marketplace-index);
+                }
+            }
         }
     }
 }
@@ -245,9 +316,11 @@ export component Sidebar inherits Glass {
         }
 
 
+        AccountCard { }
+
         VerticalLayout {
             vertical-stretch: 0;
-            padding-top: 14px;
+            padding-top: 10px;
             padding-left: 12px;
             padding-right: 12px;
             padding-bottom: 4px;
@@ -536,6 +609,8 @@ component SectionHeader inherits HorizontalLayout {
 // The large "Continue listening" card at the top of Home.
 component ContinueCard inherits Rectangle {
     private property <bool> wide: Metrics.window-width > 1240px;
+    // Smaller windows: a smaller cover, and Bookmark and Chapters as icon buttons.
+    private property <bool> narrow: Metrics.window-width < 1100px;
     height: 264px;
     border-radius: 28px;
     background: Theme.glass-soft;
@@ -544,9 +619,11 @@ component ContinueCard inherits Rectangle {
     HorizontalLayout {
         padding: 24px;
         spacing: 28px;
-        Rectangle {
-            width: 216px;
-            height: 216px;
+        VerticalLayout {
+          alignment: center;
+          Rectangle {
+            width: root.narrow ? 160px : 216px;
+            height: self.width;
             border-radius: 18px;
             background: AppState.current.tint;
             drop-shadow-blur: 50px;
@@ -567,6 +644,7 @@ component ContinueCard inherits Rectangle {
                     AppState.navigate(Page.player);
                 }
             }
+          }
         }
         VerticalLayout {
             horizontal-stretch: 1;
@@ -627,7 +705,7 @@ component ContinueCard inherits Rectangle {
                         AppState.toggle-play();
                     }
                 }
-                Btn {
+                if !root.narrow: Btn {
                     kind: "glass";
                     text: "Bookmark";
                     icon: Icons.bookmark;
@@ -636,7 +714,26 @@ component ContinueCard inherits Rectangle {
                         AppState.add-bookmark();
                     }
                 }
-                Btn {
+                if root.narrow: IconBtn {
+                    kind: "glass";
+                    icon: Icons.bookmark;
+                    icon-size: 17px;
+                    label: "Bookmark";
+                    clicked => {
+                        AppState.add-bookmark();
+                    }
+                }
+                if root.narrow: IconBtn {
+                    kind: "glass";
+                    icon: Icons.chapters;
+                    icon-size: 17px;
+                    label: "Chapters";
+                    clicked => {
+                        AppState.player-tab = 0;
+                        AppState.navigate(Page.player);
+                    }
+                }
+                if !root.narrow: Btn {
                     kind: "glass";
                     text: "Chapters";
                     icon: Icons.chapters;

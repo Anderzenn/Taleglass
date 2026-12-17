@@ -140,6 +140,14 @@ pub struct App {
     loaded_at: Instant,
     /// When playback was last paused, for rewinding a little on resume.
     paused_at: Option<Instant>,
+    /// True once the current book has been played or moved in this copy since it was loaded
+    /// (or since its position came from another device). Until then this copy has nothing new
+    /// to save or send, and mustn't overwrite what another device saved.
+    heard: bool,
+    /// When this copy last asked Audible for the current book's position.
+    last_pull: Option<Instant>,
+    /// When the person last moved the position here (seeking, skipping).
+    moved_at: Instant,
     /// When the current book had last been played before it was loaded.
     prev_played: i64,
     store: store::Store,
@@ -204,6 +212,9 @@ impl App {
             pushed: HashMap::new(),
             loaded_at: Instant::now(),
             paused_at: None,
+            heard: false,
+            last_pull: None,
+            moved_at: Instant::now(),
             prev_played: 0,
             store: store::Store::default(),
             updates: updates::Updates::default(),
@@ -824,6 +835,7 @@ impl App {
         st.set_detail_eyebrow(series_label(&b).replace(", Book", " · Book").to_uppercase().into());
         st.set_detail_description(b.description.clone().into());
         st.set_detail_description_long(b.description.chars().count() > 220 || b.description.lines().count() > 3);
+        st.set_detail_tags_few(model(tags.iter().take(2).cloned().collect()));
         st.set_detail_tags(model(tags));
         st.set_detail_file(file_label.into());
         st.set_detail_length(length(b.duration_ms).into());
@@ -852,10 +864,23 @@ impl App {
                 l.domain
             )
         });
+        let (name, store) = self
+            .audible
+            .as_ref()
+            .map(|c| {
+                let name =
+                    if c.customer_name.is_empty() { "Audible account".to_string() } else { c.customer_name.clone() };
+                (name, format!("audible.{}", c.locale().domain))
+            })
+            .unwrap_or_default();
         let folders: Vec<SharedString> = self.settings.folders.iter().map(|f| f.display().to_string().into()).collect();
         let st = self.state();
         st.set_audible_connected(self.audible.is_some());
         st.set_audible_account(account.unwrap_or_default().into());
+        st.set_audible_name(name.clone().into());
+        let initial: String = name.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
+        st.set_audible_initial(initial.into());
+        st.set_audible_store(store.into());
         st.set_login_url(self.pending_login.as_ref().map(|p| p.url.clone()).unwrap_or_default().into());
         st.set_login_in_window(self.login_via_window);
         st.set_audible_busy(self.syncing);
@@ -933,10 +958,8 @@ impl App {
         }
         self.settings.last_book = Some(id);
         self.save_settings();
-        let _ = self.db.save_progress(id, pos, speed, false);
-        if let Some(b) = self.book_mut(id) {
-            b.last_played = util::now_unix();
-        }
+        // Only listening saves the position (see `heard`): loading a book changes nothing yet.
+        self.heard = autoplay;
         self.update_media_metadata();
         self.refresh_now_playing();
         self.refresh_library_lists();
@@ -1168,6 +1191,7 @@ impl App {
 
     pub fn tick(&mut self) {
         self.update_tray();
+        self.tick_pull();
         self.tick_updates();
         self.tick_sync();
         if let Some(t) = self.toast_until {
@@ -1275,6 +1299,9 @@ impl App {
 
     fn save_progress(&mut self) {
         self.last_saved = Instant::now();
+        if !self.heard {
+            return;
+        }
         let Some(id) = self.now.as_ref().map(|n| n.book_id) else { return };
         let pos = self.player.position_ms();
         let speed = self.player.speed();
@@ -1314,6 +1341,11 @@ impl App {
                 self.player.seek((pos - rewind).max(0));
             }
             self.paused_at = None;
+            // Another device may have moved on since this copy last looked.
+            if self.last_pull.map_or(true, |t| t.elapsed() > Duration::from_secs(30)) {
+                self.pull_position_for_current();
+            }
+            self.heard = true;
             self.player.play();
         }
         self.last_media_update = Instant::now() - Duration::from_secs(5);
@@ -1322,6 +1354,8 @@ impl App {
     }
 
     fn seek_to(&mut self, ms: i64) {
+        self.heard = true;
+        self.moved_at = Instant::now();
         let dur = self.current_book().map(|b| b.duration_ms).unwrap_or(0);
         let ms = ms.clamp(0, (dur - 500).max(0));
         self.player.seek(ms);
@@ -1918,6 +1952,7 @@ impl App {
                                 .into(),
                         );
                         a.reload_books();
+                        a.follow_saved_position();
                         a.store_update_rows(None);
                         a.refresh_page();
                         if added > 0 {
@@ -2312,6 +2347,9 @@ impl App {
     }
 
     fn show_main(&mut self) {
+        if self.last_pull.map_or(true, |t| t.elapsed() > Duration::from_secs(20)) && !self.player.is_playing() {
+            self.pull_position_for_current();
+        }
         if self.compact_visible {
             let _ = self.compact.hide();
             self.compact_visible = false;

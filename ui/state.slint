@@ -114,6 +114,7 @@ export global AppState {
     in property <string> detail-eyebrow;   // "Tidewright Saga · Book 2"
     in property <string> detail-description;
     in property <[string]> detail-tags;
+    in property <[string]> detail-tags-few;   // the first two, for small windows
     in property <string> detail-file;      // "Offline · M4B · 412 MB"
     in property <string> detail-length;
     in property <string> detail-chapters;
@@ -145,6 +146,10 @@ export global AppState {
     // ── Settings and Audible ──────────────────────────────────────
     in property <bool> audible-connected;
     in property <string> audible-account;
+    // Short form for the sidebar: the name and the store.
+    in property <string> audible-name;
+    in property <string> audible-store;
+    in property <string> audible-initial;
     in property <[Marketplace]> marketplaces;
     in-out property <int> marketplace-index;
     in property <string> login-url;

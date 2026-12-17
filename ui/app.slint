@@ -472,11 +472,15 @@ export component MainWindow inherits Window {
                                     AppState.navigate(Page.settings);
                                 }
                             }
-                            if AppState.custom-chrome && Theme.platform != OsKind.macos: Divider { }
-                            if AppState.custom-chrome && Theme.platform != OsKind.macos: VerticalLayout {
+                            if AppState.custom-chrome && Theme.platform == OsKind.linux: Divider { }
+                            // Room for the Windows buttons, which sit in the corner (see below).
+                            if AppState.custom-chrome && Theme.platform == OsKind.windows: Rectangle {
+                                width: 138px - 8px;
+                            }
+                            if AppState.custom-chrome && Theme.platform == OsKind.linux: VerticalLayout {
                                 alignment: center;
                                 CaptionButtons {
-                                    height: Theme.platform == OsKind.windows ? 32px : 40px;
+                                    height: 40px;
                                     minimize => {
                                         AppState.minimize();
                                     }
@@ -488,6 +492,23 @@ export component MainWindow inherits Window {
                                     }
                                 }
                             }
+                        }
+                    }
+                    // Windows: the minimise, maximise and close buttons sit flush in the corner.
+                    if AppState.custom-chrome && Theme.platform == OsKind.windows: CaptionButtons {
+                        x: parent.width - self.width;
+                        y: 0;
+                        width: 138px;
+                        height: 32px;
+                        maximized: AppState.maximized;
+                        minimize => {
+                            AppState.minimize();
+                        }
+                        maximize => {
+                            AppState.toggle-maximize();
+                        }
+                        close => {
+                            AppState.close-window();
                         }
                     }
                 }

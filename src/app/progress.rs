@@ -13,6 +13,9 @@ use crate::util::clock;
 const PUSH_EVERY: Duration = Duration::from_secs(60);
 /// Positions closer than this are treated as the same place.
 const SAME_PLACE_MS: i64 = 10_000;
+/// How often to ask for the current book's position while it's paused, so a copy left open
+/// follows what's being listened to on another device.
+const PULL_EVERY: Duration = Duration::from_secs(120);
 
 impl App {
     /// A title Audible sells in several parts, joined into one book here.
@@ -30,6 +33,9 @@ impl App {
     /// Send the current book's position to Audible: always when `force`, otherwise at most
     /// once a minute.
     pub(super) fn push_position(&mut self, force: bool) {
+        if !self.heard {
+            return;
+        }
         let Some(id) = self.now.as_ref().map(|n| n.book_id) else { return };
         let Some(asin) = self.book(id).and_then(|b| b.asin.clone()) else { return };
         if self.is_joined(&asin) {
@@ -63,6 +69,9 @@ impl App {
 
     /// Called while quitting: send the last position before the program ends.
     pub(super) fn push_position_now(&mut self) {
+        if !self.heard {
+            return;
+        }
         let Some(id) = self.now.as_ref().map(|n| n.book_id) else { return };
         let Some(asin) = self.book(id).and_then(|b| b.asin.clone()) else { return };
         if self.is_joined(&asin) {
@@ -79,8 +88,27 @@ impl App {
         }
     }
 
-    /// Ask Audible where the current book was last heard. If another device got further more
-    /// recently, jump there, as long as nothing has been listened to here since loading it.
+    /// Called from `tick`: while the current book is paused, look every couple of minutes.
+    pub(super) fn tick_pull(&mut self) {
+        if self.now.is_none() || self.player.is_playing() {
+            return;
+        }
+        // Moved while paused: send the new place once it has settled for a moment.
+        if self.heard
+            && self.moved_at.elapsed() > Duration::from_secs(3)
+            && self.last_push.map_or(true, |t| t.elapsed() > Duration::from_secs(10))
+        {
+            self.push_position(true);
+        }
+        if self.last_pull.is_some_and(|t| t.elapsed() < PULL_EVERY) {
+            return;
+        }
+        self.pull_position_for_current();
+    }
+
+    /// Ask Audible where the current book was last heard. If another device saved a position
+    /// after this copy last did, go there, unless the person has started listening or moved
+    /// the position here in the meantime.
     pub(super) fn pull_position_for_current(&mut self) {
         let Some(id) = self.now.as_ref().map(|n| n.book_id) else { return };
         let Some(b) = self.book(id).cloned() else { return };
@@ -89,29 +117,71 @@ impl App {
             return;
         }
         let Some(api) = self.progress_api() else { return };
-        let local_updated = self.prev_played;
+        let asked_at = Instant::now();
+        self.last_pull = Some(asked_at);
+        // When this copy last saved a position for the book (or took one from another device).
+        let local_updated = b.last_played;
         let loaded_at = self.loaded_at;
         thread::spawn(move || {
-            let Ok(found) = api.last_positions(std::slice::from_ref(&asin)) else { return };
+            let found = match api.last_positions(std::slice::from_ref(&asin)) {
+                Ok(f) => f,
+                Err(e) => {
+                    log::info!("couldn't ask Audible for the position: {e:#}");
+                    return;
+                }
+            };
             let Some(remote) = found.get(&asin).cloned() else { return };
             post(move |a| {
                 if a.now.as_ref().map(|n| n.book_id) != Some(id) || a.loaded_at != loaded_at {
                     return;
                 }
-                let here = a.player.position_ms();
-                let listened_since_load = a.player.is_playing() && loaded_at.elapsed() > Duration::from_secs(20);
-                if listened_since_load
-                    || remote.updated <= local_updated
-                    || (remote.position_ms - here).abs() < SAME_PLACE_MS
-                {
+                // Moved here since asking, or listening for a while already: keep this copy's place.
+                if a.moved_at > asked_at || (a.player.is_playing() && asked_at.elapsed() > Duration::from_secs(20)) {
                     return;
                 }
-                a.seek_to(remote.position_ms);
-                a.pushed.insert(asin.clone(), remote.position_ms);
-                a.save_progress();
-                a.toast(&format!("Picked up where you left off on another device ({}).", clock(remote.position_ms)));
+                let here = a.player.position_ms();
+                if remote.updated <= local_updated || (remote.position_ms - here).abs() < SAME_PLACE_MS {
+                    return;
+                }
+                a.take_remote_position(id, &asin, remote.position_ms, remote.updated);
             });
         });
+    }
+
+    /// After a library sync brought in newer positions: if the loaded book hasn't been played
+    /// here since, move it to the one that came in.
+    pub(super) fn follow_saved_position(&mut self) {
+        if self.heard || self.player.is_playing() {
+            return;
+        }
+        let Some(id) = self.now.as_ref().map(|n| n.book_id) else { return };
+        let Some(b) = self.book(id) else { return };
+        let pos = b.position_ms;
+        if b.finished || (pos - self.player.position_ms()).abs() < SAME_PLACE_MS {
+            return;
+        }
+        self.player.seek(pos);
+        self.tick_position();
+        self.toast(&format!("Picked up where you left off on another device ({}).", clock(pos)));
+    }
+
+    /// Move the loaded book to a position saved on another device.
+    fn take_remote_position(&mut self, id: i64, asin: &str, pos: i64, updated: i64) {
+        let playing = self.player.is_playing();
+        self.player.seek(pos);
+        if let Err(e) = self.db.save_progress_at(id, pos, updated) {
+            log::warn!("saving progress: {e:#}");
+        }
+        if let Some(b) = self.book_mut(id) {
+            b.position_ms = pos;
+            b.last_played = updated;
+        }
+        self.pushed.insert(asin.to_string(), pos);
+        // Paused: nothing has been heard here since. Playing: listening carries on from there.
+        self.heard = playing;
+        self.tick_position();
+        self.refresh_library_lists();
+        self.toast(&format!("Picked up where you left off on another device ({}).", clock(pos)));
     }
 }
 

@@ -108,6 +108,7 @@ section { padding: 72px 0; }
 
 .gallery { display: grid; gap: 16px; grid-template-columns: 2fr 1fr; }
 .gallery figure { margin: 0; }
+.gallery .wide { grid-column: 1 / -1; }
 .gallery figcaption { color: var(--ink-3); font-size: 14px; margin-top: 8px; }
 @media (max-width: 860px) { .gallery { grid-template-columns: 1fr; } }
 

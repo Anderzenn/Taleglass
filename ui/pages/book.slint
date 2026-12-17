@@ -101,6 +101,8 @@ export component BookView inherits Flickable {
     max-height: 100000px;
     callback show-collections(length, length);
     private property <bool> read-more;
+    // Smaller windows: a narrower cover, stats in two rows, buttons and shelves stacked.
+    private property <bool> narrow: self.width < 1180px;
     VerticalLayout {
         alignment: start;
         padding-top: 8px;
@@ -115,14 +117,14 @@ export component BookView inherits Flickable {
             border-width: 1px;
             border-color: Theme.line;
             HorizontalLayout {
-                padding: 32px;
-                spacing: 40px;
+                padding: root.narrow ? 24px : 32px;
+                spacing: root.narrow ? 24px : 40px;
                 VerticalLayout {
-                    width: 300px;
+                    width: root.narrow ? 232px : 300px;
                     spacing: 14px;
                     alignment: start;
                     Rectangle {
-                        height: 300px;
+                        height: self.width;
                         border-radius: 22px;
                         background: AppState.detail.tint;
                         drop-shadow-blur: 80px;
@@ -149,9 +151,11 @@ export component BookView inherits Flickable {
                             AppState.play-book(AppState.detail.id);
                         }
                     }
-                    if AppState.detail.on-disk && AppState.detail-can-restart: HorizontalLayout {
+                    if AppState.detail.on-disk && AppState.detail-can-restart: GridLayout {
                         spacing: 10px;
                         Btn {
+                            row: 0;
+                            col: 0;
                             horizontal-stretch: 1;
                             kind: "glass";
                             text-size: 13px;
@@ -163,6 +167,8 @@ export component BookView inherits Flickable {
                             }
                         }
                         if AppState.detail-has-chapters: Btn {
+                            row: 1;
+                            col: 0;
                             horizontal-stretch: 1;
                             kind: "glass";
                             text-size: 13px;
@@ -218,9 +224,11 @@ export component BookView inherits Flickable {
                             }
                         }
                     }
-                    HorizontalLayout {
+                    GridLayout {
                         spacing: 10px;
                         if AppState.detail.remote: Btn {
+                            row: 0;
+                            col: 0;
                             horizontal-stretch: 1;
                             kind: "glass";
                             text-size: 13px;
@@ -234,6 +242,8 @@ export component BookView inherits Flickable {
                             }
                         }
                         Btn {
+                            row: AppState.detail.remote && root.narrow ? 1 : 0;
+                            col: AppState.detail.remote && !root.narrow ? 1 : 0;
                             horizontal-stretch: 1;
                             kind: "glass";
                             text-size: 13px;
@@ -274,18 +284,20 @@ export component BookView inherits Flickable {
                         color: Theme.ink;
                         wrap: word-wrap;
                     }
+                    // One line each, so a long list of names is cut short with "…" instead of
+                    // pushing the page wider than the window.
                     HorizontalLayout {
-                        spacing: 0px;
                         alignment: start;
                         Text {
                             text: "by ";
                             font-size: 15px;
                             color: Theme.ink-3;
                         }
-                        author-link := Text {
+                        Text {
                             text: AppState.detail.author;
                             font-size: 15px;
                             color: author-ta.has-hover ? #FFE0BF : Theme.accent-hover;
+                            overflow: elide;
                             author-ta := TouchArea {
                                 mouse-cursor: pointer;
                                 clicked => {
@@ -293,15 +305,19 @@ export component BookView inherits Flickable {
                                 }
                             }
                         }
-                        if AppState.detail.narrator != "": Text {
-                            text: " · narrated by ";
+                    }
+                    if AppState.detail.narrator != "": HorizontalLayout {
+                        alignment: start;
+                        Text {
+                            text: "narrated by ";
                             font-size: 15px;
                             color: Theme.ink-3;
                         }
-                        if AppState.detail.narrator != "": Text {
+                        Text {
                             text: AppState.detail.narrator;
                             font-size: 15px;
                             color: narr-ta.has-hover ? #FFE0BF : Theme.accent-hover;
+                            overflow: elide;
                             narr-ta := TouchArea {
                                 mouse-cursor: pointer;
                                 clicked => {
@@ -314,7 +330,7 @@ export component BookView inherits Flickable {
                         padding-top: 6px;
                         spacing: 8px;
                         alignment: start;
-                        for t in AppState.detail-tags: Chip {
+                        for t in root.narrow ? AppState.detail-tags-few : AppState.detail-tags: Chip {
                             text: t;
                         }
                         if AppState.detail-file != "": Chip {
@@ -373,26 +389,31 @@ export component BookView inherits Flickable {
                             }
                         }
                     }
-                    HorizontalLayout {
+                    // Four across, or two rows of two in a smaller window.
+                    GridLayout {
                         padding-top: 14px;
                         spacing: 12px;
                         Stat {
-                            horizontal-stretch: 1;
+                            row: 0;
+                            col: 0;
                             label: "Length";
                             value: AppState.detail-length;
                         }
                         Stat {
-                            horizontal-stretch: 1;
+                            row: 0;
+                            col: 1;
                             label: "Chapters";
                             value: AppState.detail-chapters;
                         }
                         Stat {
-                            horizontal-stretch: 1;
+                            row: root.narrow ? 1 : 0;
+                            col: root.narrow ? 0 : 2;
                             label: "Left to listen";
                             value: AppState.detail-left;
                         }
                         Stat {
-                            horizontal-stretch: 1;
+                            row: root.narrow ? 1 : 0;
+                            col: root.narrow ? 1 : 3;
                             label: "Your speed";
                             value: AppState.detail-speed;
                             mono: true;
@@ -436,9 +457,11 @@ export component BookView inherits Flickable {
             }
         }
 
-        HorizontalLayout {
+        GridLayout {
             spacing: 24px;
             if AppState.detail-series != "": Rectangle {
+                row: 0;
+                col: 0;
                 horizontal-stretch: 1;
                 border-radius: 26px;
                 background: #1210147A;
@@ -460,6 +483,7 @@ export component BookView inherits Flickable {
                         }
                         Text {
                             text: AppState.detail-series-note;
+                            overflow: elide;
                             font-size: 12px;
                             color: Theme.ink-5;
                             vertical-alignment: center;
@@ -472,6 +496,8 @@ export component BookView inherits Flickable {
                 }
             }
             if AppState.detail-narrator != "": Rectangle {
+                row: root.narrow ? 1 : 0;
+                col: root.narrow ? 0 : 1;
                 horizontal-stretch: 1;
                 border-radius: 26px;
                 background: #1210147A;

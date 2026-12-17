@@ -655,27 +655,43 @@ export component CaptionButtons inherits HorizontalLayout {
     callback minimize();
     callback maximize();
     in property <bool> maximized;
-    spacing: Theme.platform == OsKind.windows ? 2px : 4px;
+    spacing: Theme.platform == OsKind.windows ? 0px : 4px;
     alignment: end;
     for kind[i] in [0, 1, 2]: Rectangle {
         private property <string> glyph: kind == 0 ? Icons.minus : kind == 1 ? Icons.square : Icons.close;
-        width: Theme.platform == OsKind.windows ? 40px : 40px;
-        // On Windows: compact 40 × 32 buttons, centred in the title bar like the other controls.
+        // On Windows: the system's own shape, 46 × 32 buttons flush in the window's top-right
+        // corner with a square hover and a red close button.
+        width: Theme.platform == OsKind.windows ? 46px : 40px;
         height: Theme.platform == OsKind.windows ? 32px : 40px;
-        border-radius: Theme.platform == OsKind.windows ? 8px : 20px;
-        background: Theme.platform == OsKind.windows && t.has-hover ? (kind == 2 ? Theme.danger : #FFFFFF17) : transparent;
-        animate background { duration: 120ms; }
+        border-radius: Theme.platform == OsKind.windows ? 0px : 20px;
+        border-top-right-radius: Theme.platform == OsKind.windows && kind == 2 && !root.maximized ? 8px : self.border-radius;
+        background: Theme.platform == OsKind.windows && t.has-hover ? (kind == 2 ? (t.pressed ? #C42B1CCC : #C42B1C) : (t.pressed ? #FFFFFF0F : #FFFFFF17)) : transparent;
         if Theme.platform != OsKind.windows: Rectangle {
             width: 24px;
             height: 24px;
             border-radius: 12px;
             background: t.has-hover ? #FFFFFF2E : #FFFFFF17;
         }
-        Icon {
+        if Theme.platform != OsKind.windows: Icon {
             data: glyph;
-            size: Theme.platform == OsKind.windows ? (kind == 1 ? 10px : 14px) : (kind == 1 ? 12px : 14px);
-            weight: Theme.platform == OsKind.windows ? 1.25 : 2.25;
-            tint: Theme.platform == OsKind.windows && t.has-hover && kind == 2 ? #FFFFFF : Theme.ink-2;
+            size: kind == 1 ? 12px : 14px;
+            weight: 2.25;
+            tint: Theme.ink-2;
+        }
+        // Windows' glyphs: 10 px, drawn with crisp 1 px lines.
+        if Theme.platform == OsKind.windows: Path {
+            x: (parent.width - 10px) / 2;
+            y: (parent.height - 10px) / 2;
+            width: 10px;
+            height: 10px;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: 10;
+            viewbox-height: 10;
+            commands: kind == 0 ? "M0 5.5 H10" : kind == 2 ? "M0.5 0.5 L9.5 9.5 M9.5 0.5 L0.5 9.5" : root.maximized ? "M2.5 2.5 V0.5 H9.5 V7.5 H7.5 M0.5 2.5 H7.5 V9.5 H0.5 Z" : "M0.5 0.5 H9.5 V9.5 H0.5 Z";
+            stroke: t.has-hover && kind == 2 ? #FFFFFF : Theme.ink;
+            stroke-width: 1px;
+            fill: transparent;
         }
         t := TouchArea {
             clicked => {
