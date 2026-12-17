@@ -249,40 +249,90 @@ impl Api {
     }
 
     /// Credits left on the account, when Audible says.
+    ///
+    /// Audible doesn't document where the balance lives, and marketplaces
+    /// differ, so ask a few places and take the first answer.
     pub fn credits(&self) -> Option<f32> {
-        let v = self
-            .call(
-                "GET",
-                "/1.0/account/information?response_groups=customer_benefits,subscription_details,plan_summary",
-                None,
-                &[],
-            )
-            .ok()?;
-        find_credits(&v)
+        const PLACES: &[&str] = &[
+            "/1.0/account/information?response_groups=customer_benefits",
+            "/1.0/account/information?response_groups=customer_benefits,subscription_details,plan_summary",
+            "/1.0/account/information?response_groups=subscription_details,plan_summary",
+            "/1.0/customer/information?response_groups=subscription_details_rodizio,subscription_details_premium,customer_segment",
+            "/1.0/customer/status?response_groups=benefits_status,member_giving_status,prime_benefits_status,prime_status",
+        ];
+        for place in PLACES {
+            match self.call("GET", place, None, &[]) {
+                Ok(v) => {
+                    if let Some(c) = find_credits(&v, false) {
+                        log::info!("credit balance {c} from {place}");
+                        return Some(c);
+                    }
+                    let mut keys = Vec::new();
+                    credit_keys(&v, "", &mut keys);
+                    log::info!("no credit balance in {place}; credit fields: {keys:?}");
+                }
+                Err(e) => log::info!("credit balance from {place}: {e:#}"),
+            }
+        }
+        None
     }
 }
 
 /// Look for a credit balance anywhere in the account information.
-fn find_credits(v: &Value) -> Option<f32> {
+/// `in_credit` is true inside an object whose own name mentions credits,
+/// where a plain "balance" or "available" is enough.
+fn find_credits(v: &Value, in_credit: bool) -> Option<f32> {
     match v {
         Value::Object(map) => {
             for (k, val) in map {
                 let k = k.to_lowercase();
-                let looks_right = k.contains("credit")
-                    && (k.contains("balance")
-                        || k.contains("available")
-                        || k.contains("remaining")
-                        || k.contains("count"));
-                if looks_right {
+                let about_credit = in_credit || k.contains("credit");
+                let is_amount = k.contains("balance")
+                    || k.contains("available")
+                    || k.contains("remaining")
+                    || k.contains("count")
+                    || k == "amount"
+                    || k == "value";
+                let is_other = k.contains("pending")
+                    || k.contains("per_")
+                    || k.contains("monthly")
+                    || k.contains("renewal")
+                    || k.contains("limit")
+                    || k.contains("max");
+                if about_credit && is_amount && !is_other {
                     if let Some(n) = num(val) {
                         return Some(n as f32);
                     }
+                    if let Some(n) = find_credits(val, true) {
+                        return Some(n);
+                    }
                 }
             }
-            map.values().find_map(find_credits)
+            map.iter().find_map(|(k, val)| find_credits(val, in_credit || k.to_lowercase().contains("credit")))
         }
-        Value::Array(a) => a.iter().find_map(find_credits),
+        Value::Array(a) => a.iter().find_map(|x| find_credits(x, in_credit)),
         _ => None,
+    }
+}
+
+/// Paths of fields that mention credits, for the log.
+fn credit_keys(v: &Value, at: &str, out: &mut Vec<String>) {
+    match v {
+        Value::Object(map) => {
+            for (k, val) in map {
+                let path = if at.is_empty() { k.clone() } else { format!("{at}.{k}") };
+                if k.to_lowercase().contains("credit") {
+                    out.push(path.clone());
+                }
+                credit_keys(val, &path, out);
+            }
+        }
+        Value::Array(a) => {
+            for x in a {
+                credit_keys(x, &format!("{at}[]"), out);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -330,7 +380,11 @@ mod tests {
     #[test]
     fn finds_credit_balance() {
         let v = json!({"customer_benefits": {"credit_summary": {"available_credit_count": 3, "next_credit": "2027-01-01"}}});
-        assert_eq!(find_credits(&v), Some(3.0));
-        assert_eq!(find_credits(&json!({"x": 1})), None);
+        assert_eq!(find_credits(&v, false), Some(3.0));
+        assert_eq!(find_credits(&json!({"x": 1}), false), None);
+        let nested = json!({"credit_summary": {"pending": 1, "balance": {"amount": "2.0"}}});
+        assert_eq!(find_credits(&nested, false), Some(2.0));
+        let wallet = json!({"credits": [{"balance": 4}]});
+        assert_eq!(find_credits(&wallet, false), Some(4.0));
     }
 }
