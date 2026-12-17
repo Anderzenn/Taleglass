@@ -2279,6 +2279,7 @@ impl App {
                 window.with_winit_window(|w: &winit::window::Window| {
                     let _ = w.drag_window();
                 });
+                self.release_after_drag(compact);
             }
             WindowOp::Resize(dir) => {
                 use winit::window::ResizeDirection as R;
@@ -2295,6 +2296,7 @@ impl App {
                 window.with_winit_window(|w: &winit::window::Window| {
                     let _ = w.drag_resize_window(d);
                 });
+                self.release_after_drag(compact);
             }
             WindowOp::Minimize => window.set_minimized(true),
             WindowOp::Maximize => {
@@ -2303,6 +2305,29 @@ impl App {
                 self.state().set_maximized(m);
             }
         }
+    }
+
+    /// Once the compositor runs a move or resize, the button release goes to
+    /// it, not to us (Wayland, and the Windows move loop). Slint would keep the
+    /// title bar "pressed" and send it every later click, so let go ourselves.
+    fn release_after_drag(&self, compact: bool) {
+        let main = self.main.as_weak();
+        let small = self.compact.as_weak();
+        slint::Timer::single_shot(Duration::ZERO, move || {
+            use slint::platform::{PointerEventButton, WindowEvent};
+            let release = |w: &slint::Window| {
+                let outside = slint::LogicalPosition::new(-1.0, -1.0);
+                w.dispatch_event(WindowEvent::PointerReleased { position: outside, button: PointerEventButton::Left });
+                w.dispatch_event(WindowEvent::PointerExited);
+            };
+            if compact {
+                if let Some(c) = small.upgrade() {
+                    release(c.window());
+                }
+            } else if let Some(m) = main.upgrade() {
+                release(m.window());
+            }
+        });
     }
 
     fn open_compact(&mut self) {
