@@ -1,6 +1,6 @@
 [package]
 name = "taleglass"
-version = "0.5.11"
+version = "0.5.12"
 edition = "2021"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/Anderzenn/Taleglass"

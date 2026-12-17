@@ -132,6 +132,7 @@ section { padding: 72px 0; }
 .scans li a:hover { color: var(--ink); }
 .scans li a::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: var(--ink-3); vertical-align: 1px; }
 .scans li a.clean::before { background: #6BD39A; }
+.scans .note { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--panel-line); font-size: 14px; color: var(--ink-3); }
 .scans li a.flagged::before { background: var(--accent); }
 
 /* FAQ */

@@ -463,7 +463,8 @@ export component MainWindow inherits Window {
                                     }
                                 }
                             }
-                            if root.library-page: IconBtn {
+                            // On Windows the gear joins the caption buttons in the corner (see below).
+                            if root.library-page && !(AppState.custom-chrome && Theme.platform == OsKind.windows): IconBtn {
                                 h: Theme.h-sm;
                                 y: (parent.height - self.height) / 2;
                                 icon: Icons.settings;
@@ -475,7 +476,7 @@ export component MainWindow inherits Window {
                             if AppState.custom-chrome && Theme.platform == OsKind.linux: Divider { }
                             // Room for the Windows buttons, which sit in the corner (see below).
                             if AppState.custom-chrome && Theme.platform == OsKind.windows: Rectangle {
-                                width: 138px - 8px;
+                                width: (root.library-page ? 184px : 138px) - 8px;
                             }
                             if AppState.custom-chrome && Theme.platform == OsKind.linux: VerticalLayout {
                                 alignment: center;
@@ -494,7 +495,27 @@ export component MainWindow inherits Window {
                             }
                         }
                     }
-                    // Windows: the minimise, maximise and close buttons sit flush in the corner.
+                    // Windows: settings, minimise, maximise and close sit flush in the corner.
+                    if AppState.custom-chrome && Theme.platform == OsKind.windows && root.library-page: Rectangle {
+                        x: parent.width - 138px - self.width;
+                        y: 0;
+                        width: 46px;
+                        height: 32px;
+                        background: gear-touch.has-hover ? (gear-touch.pressed ? #FFFFFF0F : #FFFFFF17) : transparent;
+                        Icon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            height: 15px;
+                            data: Icons.settings;
+                            size: 15px;
+                            tint: Theme.ink;
+                        }
+                        gear-touch := TouchArea {
+                            clicked => {
+                                AppState.navigate(Page.settings);
+                            }
+                        }
+                    }
                     if AppState.custom-chrome && Theme.platform == OsKind.windows: CaptionButtons {
                         x: parent.width - self.width;
                         y: 0;

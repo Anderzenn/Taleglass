@@ -62,5 +62,6 @@ done < <(printf '%s\n' "${!sums[@]}" | sort)
 notes=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
 notes=${notes%%$'\n'"### Virus scans"*}
 notes=${notes%"${notes##*[![:space:]]}"}
-printf '%s\n\n### Virus scans\n\nEvery file above, scanned by VirusTotal:\n\n%s' "$notes" "$lines" > "$dir/notes.md"
+why="One or two engines out of about 70 sometimes flag the Windows installer or taleglass.exe. Those engines guess from a file's shape rather than finding anything known, and new programs without a paid signing certificate often get flagged. Every file here is built by GitHub Actions from this repository, and false positives are reported to the engines that raise them."
+printf '%s\n\n### Virus scans\n\nEvery file above, scanned by VirusTotal:\n\n%s\n%s\n' "$notes" "$lines" "$why" > "$dir/notes.md"
 gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file "$dir/notes.md"
