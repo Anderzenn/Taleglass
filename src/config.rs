@@ -76,6 +76,8 @@ pub struct Settings {
     pub default_speed: f32,
     /// Go back this many seconds when resuming after a break of a minute or more.
     pub rewind_on_resume_secs: i32,
+    /// Start this many seconds before a position that came from another device.
+    pub rewind_after_sync_secs: i32,
     /// When a book in a series ends, start the next one.
     pub continue_series: bool,
     /// Fade out over the last seconds of the sleep timer.
@@ -132,6 +134,7 @@ impl Default for Settings {
             skip_forward_secs: 30,
             default_speed: 1.0,
             rewind_on_resume_secs: 3,
+            rewind_after_sync_secs: 5,
             continue_series: true,
             sleep_fade: true,
             scan_on_start: true,

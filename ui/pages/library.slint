@@ -178,67 +178,7 @@ export component Sidebar inherits Glass {
         padding-left: 12px;
         padding-right: 12px;
         spacing: 4px;
-        NavItem {
-            icon: Icons.home;
-            text: "Home";
-            current: AppState.page == Page.home;
-            clicked => {
-                AppState.navigate(Page.home);
-            }
-        }
-        NavItem {
-            icon: Icons.library;
-            text: "Library";
-            count: AppState.count-library > 0 ? "\{AppState.count-library}" : "";
-            current: AppState.page == Page.library;
-            clicked => {
-                AppState.navigate(Page.library);
-            }
-        }
-        NavItem {
-            icon: Icons.layers;
-            text: "Series";
-            count: AppState.count-series > 0 ? "\{AppState.count-series}" : "";
-            current: AppState.page == Page.series;
-            clicked => {
-                AppState.navigate(Page.series);
-            }
-        }
-        NavItem {
-            icon: Icons.user;
-            text: "Authors";
-            current: AppState.page == Page.authors;
-            clicked => {
-                AppState.navigate(Page.authors);
-            }
-        }
-        NavItem {
-            icon: Icons.mic;
-            text: "Narrators";
-            current: AppState.page == Page.narrators;
-            clicked => {
-                AppState.navigate(Page.narrators);
-            }
-        }
-        NavItem {
-            icon: Icons.download;
-            text: "Downloaded";
-            count: AppState.count-downloaded > 0 ? "\{AppState.count-downloaded}" : "";
-            current: AppState.page == Page.downloaded;
-            clicked => {
-                AppState.navigate(Page.downloaded);
-            }
-        }
-        NavItem {
-            icon: Icons.bag;
-            text: "Store";
-            current: AppState.page == Page.store;
-            clicked => {
-                AppState.navigate(Page.store);
-            }
-        }
-
-        // Collections scroll on their own when there are many.
+        // Pages and collections scroll; the account and storage stay put.
         Flickable {
             vertical-stretch: 1;
             content-width: self.width;
@@ -247,6 +187,65 @@ export component Sidebar inherits Glass {
             VerticalLayout {
                 alignment: start;
                 spacing: 4px;
+                NavItem {
+                    icon: Icons.home;
+                    text: "Home";
+                    current: AppState.page == Page.home;
+                    clicked => {
+                        AppState.navigate(Page.home);
+                    }
+                }
+                NavItem {
+                    icon: Icons.library;
+                    text: "Library";
+                    count: AppState.count-library > 0 ? "\{AppState.count-library}" : "";
+                    current: AppState.page == Page.library;
+                    clicked => {
+                        AppState.navigate(Page.library);
+                    }
+                }
+                NavItem {
+                    icon: Icons.layers;
+                    text: "Series";
+                    count: AppState.count-series > 0 ? "\{AppState.count-series}" : "";
+                    current: AppState.page == Page.series;
+                    clicked => {
+                        AppState.navigate(Page.series);
+                    }
+                }
+                NavItem {
+                    icon: Icons.user;
+                    text: "Authors";
+                    current: AppState.page == Page.authors;
+                    clicked => {
+                        AppState.navigate(Page.authors);
+                    }
+                }
+                NavItem {
+                    icon: Icons.mic;
+                    text: "Narrators";
+                    current: AppState.page == Page.narrators;
+                    clicked => {
+                        AppState.navigate(Page.narrators);
+                    }
+                }
+                NavItem {
+                    icon: Icons.download;
+                    text: "Downloaded";
+                    count: AppState.count-downloaded > 0 ? "\{AppState.count-downloaded}" : "";
+                    current: AppState.page == Page.downloaded;
+                    clicked => {
+                        AppState.navigate(Page.downloaded);
+                    }
+                }
+                NavItem {
+                    icon: Icons.bag;
+                    text: "Store";
+                    current: AppState.page == Page.store;
+                    clicked => {
+                        AppState.navigate(Page.store);
+                    }
+                }
                 if AppState.smart-collections.length > 0: Rectangle {
                     height: 44px;
                     Eyebrow {

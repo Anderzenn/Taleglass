@@ -7,7 +7,7 @@ use crate::{AppState, Opts};
 
 /// Choices offered for the skip buttons, in seconds.
 pub const SKIPS: [i32; 6] = [5, 10, 15, 30, 45, 60];
-/// Choices for rewinding when resuming, in seconds.
+/// Choices for rewinding when resuming or after a sync, in seconds.
 pub const REWINDS: [i32; 6] = [0, 2, 3, 5, 10, 30];
 
 fn index_of(list: &[i32], v: i32) -> i32 {
@@ -25,6 +25,7 @@ impl App {
             skip_forward: index_of(&SKIPS, s.skip_forward_secs),
             default_speed: SPEEDS.iter().position(|x| (*x - s.default_speed).abs() < 0.01).unwrap_or(1) as i32,
             rewind: index_of(&REWINDS, s.rewind_on_resume_secs),
+            rewind_sync: index_of(&REWINDS, s.rewind_after_sync_secs),
             continue_series: s.continue_series,
             sleep_fade: s.sleep_fade,
             scan_on_start: s.scan_on_start,
@@ -96,6 +97,7 @@ impl App {
             "skip-forward" => s.skip_forward_secs = SKIPS[idx.min(SKIPS.len() - 1)],
             "default-speed" => s.default_speed = SPEEDS[idx.min(SPEEDS.len() - 1)],
             "rewind" => s.rewind_on_resume_secs = REWINDS[idx.min(REWINDS.len() - 1)],
+            "rewind-sync" => s.rewind_after_sync_secs = REWINDS[idx.min(REWINDS.len() - 1)],
             "library-sort" => s.library_sort = i.clamp(0, 4),
             "file-layout" => s.file_layout = i.clamp(0, 2),
             _ => {

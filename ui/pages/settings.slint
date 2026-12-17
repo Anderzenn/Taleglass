@@ -2,7 +2,7 @@
 
 import { Theme, Icons, OsKind } from "../theme.slint";
 import { AppState } from "../state.slint";
-import { Icon, Btn, IconBtn, Eyebrow, Field, Kbd, Reveal } from "../components.slint";
+import { Icon, Btn, IconBtn, Eyebrow, Field, Kbd, Reveal, FitReveal } from "../components.slint";
 import { AboutSlint } from "std-widgets.slint";
 
 // ── Building blocks ───────────────────────────────────────────────
@@ -83,8 +83,9 @@ component Row inherits Rectangle {
     in property <string> title;
     in property <string> note;
     in property <bool> last;
-    min-height: 64px;
-    HorizontalLayout {
+    min-height: max(64px, lay.min-height);
+    preferred-height: max(64px, lay.preferred-height);
+    lay := HorizontalLayout {
         padding-top: 14px;
         padding-bottom: 14px;
         spacing: 24px;
@@ -378,6 +379,17 @@ component PlaybackSection inherits VerticalLayout {
                 selected: AppState.opts.rewind;
                 picked(i) => {
                     AppState.set-choice("rewind", i);
+                }
+            }
+        }
+        Row {
+            title: "Rewind after syncing";
+            note: "When your place comes from another device, start a little before it.";
+            Segmented {
+                options: ["Off", "2 s", "3 s", "5 s", "10 s", "30 s"];
+                selected: AppState.opts.rewind-sync;
+                picked(i) => {
+                    AppState.set-choice("rewind-sync", i);
                 }
             }
         }
@@ -1066,61 +1078,67 @@ export component SettingsView inherits HorizontalLayout {
         background: #12141C80;
         border-width: 1px;
         border-color: Theme.line;
-        VerticalLayout {
-            padding: 12px;
-            spacing: 2px;
-            alignment: start;
-            HorizontalLayout {
-                padding-left: 12px;
-                height: 52px;
-                Text {
-                    text: "Settings";
-                    font-size: 22px;
-                    font-weight: 600;
-                    letter-spacing: -0.4px;
-                    color: Theme.ink;
-                    vertical-alignment: center;
+        // Scrolls when the window is short.
+        Flickable {
+            content-width: self.width;
+            min-height: 0px;
+            max-height: 100000px;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 2px;
+                alignment: start;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    height: 52px;
+                    Text {
+                        text: "Settings";
+                        font-size: 22px;
+                        font-weight: 600;
+                        letter-spacing: -0.4px;
+                        color: Theme.ink;
+                        vertical-alignment: center;
+                    }
                 }
-            }
-            SectionItem {
-                index: 0;
-                icon: Icons.settings;
-                text: "General";
-            }
-            SectionItem {
-                index: 1;
-                icon: Icons.headphones;
-                text: "Playback";
-            }
-            SectionItem {
-                index: 2;
-                icon: Icons.library;
-                text: "Library";
-            }
-            SectionItem {
-                index: 3;
-                icon: Icons.user;
-                text: "Audible";
-            }
-            SectionItem {
-                index: 4;
-                icon: Icons.download;
-                text: "Downloads";
-            }
-            SectionItem {
-                index: 5;
-                icon: Icons.moon;
-                text: "Appearance";
-            }
-            SectionItem {
-                index: 6;
-                icon: Icons.chapters;
-                text: "Keyboard";
-            }
-            SectionItem {
-                index: 7;
-                icon: Icons.circle-check;
-                text: "About";
+                SectionItem {
+                    index: 0;
+                    icon: Icons.settings;
+                    text: "General";
+                }
+                SectionItem {
+                    index: 1;
+                    icon: Icons.headphones;
+                    text: "Playback";
+                }
+                SectionItem {
+                    index: 2;
+                    icon: Icons.library;
+                    text: "Library";
+                }
+                SectionItem {
+                    index: 3;
+                    icon: Icons.user;
+                    text: "Audible";
+                }
+                SectionItem {
+                    index: 4;
+                    icon: Icons.download;
+                    text: "Downloads";
+                }
+                SectionItem {
+                    index: 5;
+                    icon: Icons.moon;
+                    text: "Appearance";
+                }
+                SectionItem {
+                    index: 6;
+                    icon: Icons.chapters;
+                    text: "Keyboard";
+                }
+                SectionItem {
+                    index: 7;
+                    icon: Icons.circle-check;
+                    text: "About";
+                }
             }
         }
     }
@@ -1156,35 +1174,35 @@ export component SettingsView inherits HorizontalLayout {
                 }
             }
 
-            if AppState.settings-section == 0: Reveal {
+            if AppState.settings-section == 0: FitReveal {
                 from-y: 10px;
                 GeneralSection { }
             }
-            if AppState.settings-section == 1: Reveal {
+            if AppState.settings-section == 1: FitReveal {
                 from-y: 10px;
                 PlaybackSection { }
             }
-            if AppState.settings-section == 2: Reveal {
+            if AppState.settings-section == 2: FitReveal {
                 from-y: 10px;
                 LibrarySection { }
             }
-            if AppState.settings-section == 3: Reveal {
+            if AppState.settings-section == 3: FitReveal {
                 from-y: 10px;
                 AudibleSection { }
             }
-            if AppState.settings-section == 4: Reveal {
+            if AppState.settings-section == 4: FitReveal {
                 from-y: 10px;
                 DownloadsSection { }
             }
-            if AppState.settings-section == 5: Reveal {
+            if AppState.settings-section == 5: FitReveal {
                 from-y: 10px;
                 AppearanceSection { }
             }
-            if AppState.settings-section == 6: Reveal {
+            if AppState.settings-section == 6: FitReveal {
                 from-y: 10px;
                 ShortcutsSection { }
             }
-            if AppState.settings-section == 7: Reveal {
+            if AppState.settings-section == 7: FitReveal {
                 from-y: 10px;
                 AboutSection { }
             }

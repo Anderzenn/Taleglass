@@ -157,18 +157,25 @@ impl App {
         let Some(id) = self.now.as_ref().map(|n| n.book_id) else { return };
         let Some(b) = self.book(id) else { return };
         let pos = b.position_ms;
-        if b.finished || (pos - self.player.position_ms()).abs() < SAME_PLACE_MS {
+        // Already there, or just before it from an earlier rewind after syncing.
+        let here = self.player.position_ms();
+        if b.finished || (here > self.before_synced(pos) - SAME_PLACE_MS && here < pos + SAME_PLACE_MS) {
             return;
         }
-        self.player.seek(pos);
+        self.player.seek(self.before_synced(pos));
         self.tick_position();
         self.toast(&format!("Picked up where you left off on another device ({}).", clock(pos)));
+    }
+
+    /// Where to start for a position that came from another device.
+    fn before_synced(&self, pos: i64) -> i64 {
+        (pos - self.settings.rewind_after_sync_secs as i64 * 1000).max(0)
     }
 
     /// Move the loaded book to a position saved on another device.
     fn take_remote_position(&mut self, id: i64, asin: &str, pos: i64, updated: i64) {
         let playing = self.player.is_playing();
-        self.player.seek(pos);
+        self.player.seek(self.before_synced(pos));
         if let Err(e) = self.db.save_progress_at(id, pos, updated) {
             log::warn!("saving progress: {e:#}");
         }

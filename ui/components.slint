@@ -57,6 +57,32 @@ export component Reveal inherits Rectangle {
     }
 }
 
+// A Reveal that takes its content's height, for use inside a scrolling page.
+export component FitReveal inherits Rectangle {
+    in property <length> from-y: 14px;
+    in property <duration> duration: 280ms;
+    private property <bool> shown;
+    private property <length> shift: shown ? 0px : from-y;
+    opacity: shown ? 1 : 0;
+    animate opacity { duration: root.duration; easing: ease-out; }
+    animate shift { duration: root.duration + 60ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    // Flip on the next frame: a value set while the element is created doesn't animate.
+    Timer {
+        interval: 1ms;
+        running: !root.shown;
+        triggered => {
+            root.shown = true;
+        }
+    }
+    min-height: inner.min-height;
+    preferred-height: inner.preferred-height;
+    inner := VerticalLayout {
+        y: root.shift;
+        height: root.height;
+        @children
+    }
+}
+
 export component Btn inherits Rectangle {
     in property <string> text;
     in property <string> icon;
