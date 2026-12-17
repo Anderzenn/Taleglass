@@ -14,7 +14,7 @@ name: Build
 #
 # Every download carries its own copy of FFmpeg, so nothing else needs installing:
 #   Linux:   https://johnvansickle.com/ffmpeg/ (static build)
-#   Windows: https://www.gyan.dev/ffmpeg/builds/ (release essentials)
+#   Windows: https://github.com/GyanD/codexffmpeg (gyan.dev release essentials)
 #   macOS:   https://ffmpeg.martin-riedl.de/ (static release builds, Apple Silicon and Intel)
 
 on:
@@ -152,7 +152,7 @@ jobs:
       - name: Get FFmpeg
         if: needs.plan.outputs.package == 'true'
         run: |
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o ffmpeg.tar.xz https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-${{ matrix.ffmpeg }}-static.tar.xz
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 --connect-timeout 30 --max-time 900 -o ffmpeg.tar.xz https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-${{ matrix.ffmpeg }}-static.tar.xz
           mkdir ffmpeg-static
           tar -xf ffmpeg.tar.xz -C ffmpeg-static --strip-components=1
           ffmpeg-static/ffmpeg -hide_banner -version | head -1
@@ -195,7 +195,7 @@ jobs:
           exec "$here/usr/bin/taleglass" "$@"
           APPRUN
           chmod +x "$app/AppRun"
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.arch }}.AppImage
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 --connect-timeout 30 --max-time 900 -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.arch }}.AppImage
           chmod +x appimagetool
           ./appimagetool --no-appstream "$app" "Taleglass-$version-$ARCH.AppImage"
           sha256sum "Taleglass-$version-$ARCH.AppImage" > "Taleglass-$version-$ARCH.AppImage.sha256"
@@ -241,8 +241,14 @@ jobs:
         run: cargo build --workspace --release --locked
 
       - name: Get FFmpeg
+        timeout-minutes: 20
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o ffmpeg.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
+          # Gyan's builds are also published on GitHub, which is more reliable than gyan.dev.
+          gh release download -R GyanD/codexffmpeg --pattern '*-essentials_build.zip' -O ffmpeg.zip \
+            || curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 --connect-timeout 30 --max-time 600 \
+                 -o ffmpeg.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
           7z x -y -offmpeg-win ffmpeg.zip > /dev/null
           dir=$(dirname "$(find ffmpeg-win -name ffmpeg.exe | head -1)")
           mkdir -p dist/windows
@@ -374,7 +380,7 @@ jobs:
           mkdir -p ffmpeg-mac/arm64 ffmpeg-mac/amd64
           for arch in arm64 amd64; do
             for tool in ffmpeg ffprobe; do
-              curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o "$tool-$arch.zip" "https://ffmpeg.martin-riedl.de/redirect/latest/macos/$arch/release/$tool.zip"
+              curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 --connect-timeout 30 --max-time 900 -o "$tool-$arch.zip" "https://ffmpeg.martin-riedl.de/redirect/latest/macos/$arch/release/$tool.zip"
               unzip -oq "$tool-$arch.zip" -d "ffmpeg-mac/$arch"
             done
           done
