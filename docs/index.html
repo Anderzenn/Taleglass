@@ -75,6 +75,11 @@
         },
         {
           "@type": "Question",
+          "name": "Can I use Taleglass without Audible?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Taleglass plays M4B, MP3 and other audio files from any folder you add. If you don't use Audible at all, turn off Show Audible features in Settings and the store, sign-in and syncing are hidden." }
+        },
+        {
+          "@type": "Question",
           "name": "Can I get free audiobooks with Taleglass?",
           "acceptedAnswer": { "@type": "Answer", "text": "No. Taleglass doesn't host, sell or give away any audiobooks, and it doesn't support piracy. It only downloads books your own Audible account already has access to, and you can't use it to get books you haven't paid for." }
         },
@@ -170,7 +175,7 @@
         <div class="card">
           <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></div>
           <h3>Sleep timer</h3>
-          <p>15 or 30 minutes, fading out gently at the end, or stop when the chapter ends.</p>
+          <p>15 or 30 minutes or the end of the chapter. It fades out gently, and can go back to where you dozed off.</p>
         </div>
         <div class="card">
           <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6 4 14M12 6v14M8 8v12M4 4v16"/></svg></div>
@@ -181,6 +186,21 @@
           <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></div>
           <h3>Mini player and tray icon</h3>
           <p>A small always-on-top player, a tray icon on every system, and media keys that just work.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg></div>
+          <h3>Light, dark, and your colours</h3>
+          <p>Dark, light or follow your system, with six accent colours. The window takes its glow from the cover you're listening to.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
+          <h3>Works without Audible</h3>
+          <p>Point it at a folder of M4B, MP3 or other audio files. Don't use Audible? Hide it, and the store and sign-in go away.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></div>
+          <h3>Set up the way you listen</h3>
+          <p>Rewind a little after a pause or the sleep timer, count a book as finished before the credits, choose what Home shows, and plenty more.</p>
         </div>
       </div>
     </div>
@@ -235,7 +255,14 @@
             <source srcset="img/book.webp" type="image/webp">
             <img src="book.png" width="1360" height="880" alt="A book page in Taleglass with its description, chapter progress and the other books in the series" loading="lazy" class="shot" style="margin:0">
           </picture>
-          <figcaption>Every book has its own page, with the rest of its series below.</figcaption>
+          <figcaption>Every book has its own page, with its details and progress through each chapter.</figcaption>
+        </figure>
+        <figure class="wide">
+          <picture>
+            <source srcset="img/home-light.webp" type="image/webp">
+            <img src="home-light.png" width="1360" height="880" alt="Taleglass in light mode, with the home screen tinted by the book covers" loading="lazy" class="shot" style="margin:0">
+          </picture>
+          <figcaption>Light mode. The colours behind the window come from your covers.</figcaption>
         </figure>
       </div>
     </div>
@@ -312,6 +339,10 @@
       <details>
         <summary>Is Taleglass free?</summary>
         <p>Yes. Taleglass is free to download and use, and its source code is on GitHub. You still need to buy the books themselves on Audible. If you'd like to support it, you can <a href="https://thanks.dev/u/gh/anderzenn">sponsor it on thanks.dev</a>.</p>
+      </details>
+      <details>
+        <summary>Can I use Taleglass without Audible?</summary>
+        <p>Yes. Taleglass plays M4B, MP3 and other audio files from any folder you add. If you don't use Audible at all, turn off Show Audible features in Settings and the store, sign-in and syncing are hidden.</p>
       </details>
       <details>
         <summary>Can I get free audiobooks with Taleglass?</summary>

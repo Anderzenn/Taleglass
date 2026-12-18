@@ -27,6 +27,10 @@ and fits in on the desktop. It grew from there, and now runs on Windows and macO
   narrators and your own collections.
 - The Audible store: search, samples, wishlist, and buying with credits or your card.
 - Downloads your Audible books as M4B. Books sold in parts become one file.
+- Plays your own M4B, MP3 and other audio files. Audible can be hidden entirely if you don't use it.
+- Dark, light or system theme, six accent colours, and background colours taken from your covers.
+- Lots of settings: rewind after a pause or the sleep timer, count books as finished before the
+  credits, choose what Home shows, cover size, reduced motion and more.
 - Mini player, tray icon, media keys and MPRIS.
 - Updates itself.
 
@@ -35,6 +39,8 @@ and fits in on the desktop. It grew from there, and now runs on Windows and macO
 | ![Now playing](docs/player.png) | ![Store](docs/store.png) |
 | **Book** | **Mini player** |
 | ![Book page](docs/book.png) | ![Mini player](docs/compact.png) |
+| **Light mode** | **Settings** |
+| ![Light mode](docs/home-light.png) | ![Settings](docs/settings.png) |
 
 ## Install
 
@@ -87,6 +93,9 @@ Run `target/release/taleglass`. Keep `taleglass-login` (the sign-in window) in t
 Add a folder in **Settings → Library**. Taleglass reads M4B, M4A, MP3, Opus, FLAC and more. A
 folder of MP3s counts as one book with a chapter per file. Covers come from the file or a
 `cover.jpg` next to it.
+
+Only using your own files? Turn off **Show Audible features** in **Settings → General** and the
+store, sign-in and syncing are hidden.
 
 ## Audible
 
