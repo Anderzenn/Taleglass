@@ -133,8 +133,10 @@ Audible. No analytics or tracking. See [privacy](https://anderzenn.github.io/Tal
 ## Legal
 
 Taleglass is an independent project. It isn't affiliated with, endorsed by or sponsored by Amazon
-or Audible, which are trademarks of Amazon.com, Inc. or its affiliates. Only download books you
-own, and don't share them.
+or Audible, which are trademarks of Amazon.com, Inc. or its affiliates.
+
+Taleglass doesn't support piracy. It doesn't host, sell or give away any audiobooks, and it only
+downloads books your own Audible account has access to. Don't share the files.
 
 Copyright © 2026 Anderzenn. Released under the [GNU GPL, version 3 or later](LICENSE), without
 warranty. Bundled software keeps its own licence; see `THIRD-PARTY-NOTICES.txt` in each download

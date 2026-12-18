@@ -1,6 +1,6 @@
 [package]
 name = "taleglass-login"
-version = "0.5.12"
+version = "0.5.13"
 edition = "2021"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/Anderzenn/Taleglass"
