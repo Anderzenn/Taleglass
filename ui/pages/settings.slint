@@ -1280,6 +1280,7 @@ export component SettingsView inherits HorizontalLayout {
         border-color: Theme.line;
         // Scrolls when the window is short.
         Flickable {
+            animate content-y { duration: Theme.reduce-motion ? 0ms : 160ms; easing: ease-out; }
             content-width: self.width;
             min-height: 0px;
             max-height: 100000px;
@@ -1345,6 +1346,7 @@ export component SettingsView inherits HorizontalLayout {
 
     // Options
     Flickable {
+        animate content-y { duration: Theme.reduce-motion ? 0ms : 160ms; easing: ease-out; }
         horizontal-stretch: 1;
         content-width: self.width;
         min-height: 0px;

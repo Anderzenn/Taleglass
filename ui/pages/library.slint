@@ -180,6 +180,7 @@ export component Sidebar inherits Glass {
         spacing: 4px;
         // Pages and collections scroll; the account and storage stay put.
         Flickable {
+            animate content-y { duration: Theme.reduce-motion ? 0ms : 160ms; easing: ease-out; }
             vertical-stretch: 1;
             content-width: self.width;
             min-height: 0px;
@@ -868,6 +869,7 @@ component WelcomeCard inherits Rectangle {
 
 export component HomeView inherits Flickable {
     content-width: self.width;
+    animate content-y { duration: Theme.reduce-motion ? 0ms : 160ms; easing: ease-out; }
     // Fill the space the window gives, whatever the content's own height.
     min-height: 0px;
     max-width: 100000px;
@@ -998,6 +1000,7 @@ component SortPicker inherits Rectangle {
 
 export component ShelfView inherits Flickable {
     content-width: self.width;
+    animate content-y { duration: Theme.reduce-motion ? 0ms : 160ms; easing: ease-out; }
     // Fill the space the window gives, whatever the content's own height.
     min-height: 0px;
     max-width: 100000px;
@@ -1054,6 +1057,7 @@ export component ShelfView inherits Flickable {
 
 export component GroupsView inherits Flickable {
     content-width: self.width;
+    animate content-y { duration: Theme.reduce-motion ? 0ms : 160ms; easing: ease-out; }
     // Fill the space the window gives, whatever the content's own height.
     min-height: 0px;
     max-width: 100000px;

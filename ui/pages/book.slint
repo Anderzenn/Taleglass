@@ -93,6 +93,7 @@ component MiniShelf inherits Rectangle {
 }
 
 export component BookView inherits Flickable {
+    animate content-y { duration: Theme.reduce-motion ? 0ms : 160ms; easing: ease-out; }
     // Take whatever space the window has; never ask the window to shrink.
     min-height: 0px;
     // Scroll up and down only.

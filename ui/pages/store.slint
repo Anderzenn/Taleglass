@@ -3,7 +3,7 @@
 import { Theme, Icons, Metrics } from "../theme.slint";
 import { Page, StoreItem } from "../types.slint";
 import { AppState } from "../state.slint";
-import { Icon, Btn, IconBtn, Eyebrow, Chip, Cover, Field } from "../components.slint";
+import { Icon, Btn, IconBtn, Eyebrow, Chip, Cover, Field, Skeleton } from "../components.slint";
 
 component Stars inherits HorizontalLayout {
     in property <float> rating;
@@ -128,6 +128,42 @@ component StoreGrid inherits Rectangle {
     }
 }
 
+// Grey stand-ins for the tiles while a page of the store loads.
+component StoreSkeleton inherits Rectangle {
+    in property <int> rows: 2;
+    in property <length> min-tile: AppState.opts.cover-size == 0 ? 118px : AppState.opts.cover-size == 2 ? 200px : 150px;
+    in property <length> gap: 20px;
+    private property <int> cols: max(2, floor((self.width + gap) / (min-tile + gap)));
+    private property <length> tile: (self.width - gap * (cols - 1)) / cols;
+    height: rows * (tile + 74px) + max(0, rows - 1) * 26px;
+    for i in root.cols * root.rows: Rectangle {
+        x: mod(i, root.cols) * (root.tile + root.gap);
+        y: floor(i / root.cols) * (root.tile + 74px + 26px);
+        width: root.tile;
+        height: root.tile + 74px;
+        Skeleton {
+            y: 0;
+            height: root.tile;
+            border-radius: 14px;
+            offset: i * 90ms;
+        }
+        Skeleton {
+            y: root.tile + 12px;
+            width: parent.width * 0.8;
+            height: 12px;
+            border-radius: 6px;
+            offset: i * 90ms;
+        }
+        Skeleton {
+            y: root.tile + 32px;
+            width: parent.width * 0.55;
+            height: 10px;
+            border-radius: 5px;
+            offset: i * 90ms;
+        }
+    }
+}
+
 component Tab inherits Rectangle {
     in property <string> text;
     in property <string> icon;
@@ -165,6 +201,7 @@ component Tab inherits Rectangle {
 }
 
 export component StoreView inherits Flickable {
+    animate content-y { duration: Theme.reduce-motion ? 0ms : 160ms; easing: ease-out; }
     content-width: self.width;
     min-height: 0px;
     max-width: 100000px;
@@ -314,11 +351,8 @@ export component StoreView inherits Flickable {
             items: AppState.store-items;
         }
 
-        if AppState.store-loading: Text {
-            text: "Loading…";
-            font-size: 14px;
-            color: Theme.ink-4;
-            horizontal-alignment: center;
+        if AppState.store-loading: StoreSkeleton {
+            rows: AppState.store-items.length == 0 ? 3 : 1;
         }
 
         if AppState.store-has-more && !AppState.store-loading: HorizontalLayout {
@@ -335,6 +369,7 @@ export component StoreView inherits Flickable {
 }
 
 export component ProductView inherits Flickable {
+    animate content-y { duration: Theme.reduce-motion ? 0ms : 160ms; easing: ease-out; }
     content-width: self.width;
     min-height: 0px;
     max-width: 100000px;
@@ -516,10 +551,29 @@ export component ProductView inherits Flickable {
                             text: t;
                         }
                     }
-                    if AppState.product-loading && AppState.product-description == "": Text {
-                        text: "Loading details…";
-                        font-size: 14px;
-                        color: Theme.ink-5;
+                    if AppState.product-loading && AppState.product-description == "": VerticalLayout {
+                        padding-top: 12px;
+                        spacing: 10px;
+                        Skeleton {
+                            height: 12px;
+                            border-radius: 6px;
+                        }
+                        Skeleton {
+                            height: 12px;
+                            border-radius: 6px;
+                            offset: 120ms;
+                        }
+                        HorizontalLayout {
+                            Skeleton {
+                                height: 12px;
+                                horizontal-stretch: 3;
+                                border-radius: 6px;
+                                offset: 240ms;
+                            }
+                            Rectangle {
+                                horizontal-stretch: 2;
+                            }
+                        }
                     }
                     if AppState.product-description != "": VerticalLayout {
                         padding-top: 10px;

@@ -36,12 +36,15 @@ export component Icon inherits Rectangle {
 // Fades and slides its content in when it appears (pages, sections, toasts, menus).
 export component Reveal inherits Rectangle {
     in property <length> from-y: 14px;
-    in property <duration> duration: 280ms;
+    in property <duration> duration: 320ms;
     private property <bool> shown;
     private property <length> shift: shown ? 0px : from-y;
     opacity: shown ? 1 : 0;
-    animate opacity { duration: Theme.reduce-motion ? 0ms : (root.duration); easing: ease-out; }
-    animate shift { duration: Theme.reduce-motion ? 0ms : (root.duration + 60ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    // A slight zoom as well as the slide, so pages settle into place.
+    transform-scale: shown ? 1 : 0.992;
+    animate opacity { duration: Theme.reduce-motion ? 0ms : (root.duration); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    animate shift { duration: Theme.reduce-motion ? 0ms : (root.duration + 80ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    animate transform-scale { duration: Theme.reduce-motion ? 0ms : (root.duration + 80ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
     // Flip on the next frame: a value set while the element is created doesn't animate.
     Timer {
         interval: 1ms;
@@ -60,12 +63,15 @@ export component Reveal inherits Rectangle {
 // A Reveal that takes its content's height, for use inside a scrolling page.
 export component FitReveal inherits Rectangle {
     in property <length> from-y: 14px;
-    in property <duration> duration: 280ms;
+    in property <duration> duration: 320ms;
     private property <bool> shown;
     private property <length> shift: shown ? 0px : from-y;
     opacity: shown ? 1 : 0;
-    animate opacity { duration: Theme.reduce-motion ? 0ms : (root.duration); easing: ease-out; }
-    animate shift { duration: Theme.reduce-motion ? 0ms : (root.duration + 60ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    // A slight zoom as well as the slide, so pages settle into place.
+    transform-scale: shown ? 1 : 0.992;
+    animate opacity { duration: Theme.reduce-motion ? 0ms : (root.duration); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    animate shift { duration: Theme.reduce-motion ? 0ms : (root.duration + 80ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    animate transform-scale { duration: Theme.reduce-motion ? 0ms : (root.duration + 80ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
     // Flip on the next frame: a value set while the element is created doesn't animate.
     Timer {
         interval: 1ms;
@@ -375,7 +381,7 @@ export component Cover inherits Rectangle {
     in property <length> author-size: 11px;
     in property <bool> show-title: true;
     clip: true;
-    background: book.has-cover ? transparent : book.tint;
+    background: book.has-cover ? Theme.veil(0.06) : book.tint;
 
     if !book.has-cover: Rectangle {
         // 0: sun over a horizon line
@@ -474,11 +480,24 @@ export component Cover inherits Rectangle {
         }
     }
 
-    if book.has-cover: Image {
-        width: parent.width;
-        height: parent.height;
-        source: book.cover;
-        image-fit: cover;
+    // Covers fade in as they arrive rather than popping in.
+    if book.has-cover: fade := Rectangle {
+        in-out property <bool> shown;
+        opacity: shown ? 1 : 0;
+        animate opacity { duration: Theme.reduce-motion ? 0ms : 260ms; easing: ease-out; }
+        Timer {
+            interval: 1ms;
+            running: !fade.shown;
+            triggered => {
+                fade.shown = true;
+            }
+        }
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: book.cover;
+            image-fit: cover;
+        }
     }
 
     if !book.has-cover && show-title: Text {
@@ -731,4 +750,12 @@ export component CaptionButtons inherits HorizontalLayout {
             }
         }
     }
+}
+
+// A placeholder that gently pulses while something loads.
+export component Skeleton inherits Rectangle {
+    in property <duration> offset: 0ms;
+    private property <float> phase: Theme.reduce-motion ? 0.5 : mod((animation-tick() + offset) / 1500ms, 1);
+    border-radius: 10px;
+    background: Theme.veil(0.06 + 0.05 * (0.5 + 0.5 * sin(phase * 360deg)));
 }
