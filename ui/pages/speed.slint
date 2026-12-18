@@ -21,9 +21,9 @@ export component SpeedPicker inherits Rectangle {
     height: h;
     width: row.preferred-width + 24px;
     border-radius: h / 2;
-    background: root.open || pill.has-hover ? #FFFFFF1A : glass ? #FFFFFF12 : transparent;
+    background: root.open || pill.has-hover ? Theme.veil(0.1) : glass ? Theme.veil(0.07) : transparent;
     border-width: glass ? 1px : 0px;
-    border-color: #FFFFFF24;
+    border-color: Theme.veil(0.14);
     animate background { duration: 150ms; }
     accessible-role: button;
     accessible-label: "Playback speed " + AppState.speed-label;
@@ -57,7 +57,7 @@ export component SpeedPicker inherits Rectangle {
             text: AppState.speed-label;
             font-family: Theme.mono;
             font-size: 12px;
-            color: AppState.speed-label == "1.0×" ? Theme.ink-2 : Theme.accent;
+            color: AppState.speed-label == "1.0×" ? Theme.ink-2 : (Theme.light ? Theme.accent-text : Theme.accent);
             vertical-alignment: center;
         }
     }
@@ -76,12 +76,12 @@ export component SpeedPicker inherits Rectangle {
         width: root.menu-w;
         height: root.menu-h;
         border-radius: 16px;
-        background: #1A1C24F8;
+        background: Theme.popup;
         border-width: 1px;
         border-color: Theme.line-strong;
         drop-shadow-blur: 30px;
         drop-shadow-offset-y: 10px;
-        drop-shadow-color: #000000A0;
+        drop-shadow-color: Theme.shade(0.63);
         opacity: root.open ? 1 : 0;
         visible: self.opacity > 0.01;
         transform-scale: root.open ? 1 : 0.94;
@@ -94,7 +94,7 @@ export component SpeedPicker inherits Rectangle {
             width: parent.width - 12px;
             height: root.item-h;
             border-radius: 10px;
-            background: root.hot == i ? #FFFFFF14 : transparent;
+            background: root.hot == i ? Theme.veil(0.08) : transparent;
             animate background { duration: 100ms; }
             HorizontalLayout {
                 padding-left: 12px;

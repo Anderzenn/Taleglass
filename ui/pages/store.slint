@@ -34,7 +34,7 @@ component StoreTile inherits Rectangle {
         transform-scale: ta.pressed ? 0.97 : 1;
         animate y, drop-shadow-blur, drop-shadow-offset-y { duration: 220ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
         animate transform-scale { duration: 140ms; }
-        drop-shadow-color: #000000AA;
+        drop-shadow-color: Theme.shade(0.67);
         background: root.item.book.has-cover ? transparent : root.item.book.tint;
         Cover {
             width: parent.width;
@@ -61,7 +61,7 @@ component StoreTile inherits Rectangle {
         Rectangle {
             border-radius: 16px;
             border-width: 1px;
-            border-color: ta.has-hover ? #FFFFFF40 : #FFFFFF14;
+            border-color: ta.has-hover ? Theme.veil(0.25) : Theme.veil(0.08);
         }
     }
     VerticalLayout {
@@ -136,9 +136,9 @@ component Tab inherits Rectangle {
     height: Theme.h-sm;
     width: row.preferred-width;
     border-radius: self.height / 2;
-    background: on ? Theme.ink : ta.has-hover ? #FFFFFF1A : #FFFFFF0D;
+    background: on ? Theme.ink : ta.has-hover ? Theme.veil(0.1) : Theme.veil(0.05);
     border-width: on ? 0px : 1px;
-    border-color: #FFFFFF1A;
+    border-color: Theme.veil(0.1);
     row := HorizontalLayout {
         padding-left: 14px;
         padding-right: 14px;
@@ -146,13 +146,13 @@ component Tab inherits Rectangle {
         if root.icon != "": Icon {
             data: root.icon;
             size: 14px;
-            tint: root.on ? #0B0C10 : Theme.ink-2;
+            tint: root.on ? Theme.on-ink : Theme.ink-2;
         }
         Text {
             text: root.text;
             font-size: 13px;
             font-weight: 500;
-            color: root.on ? #0B0C10 : Theme.ink-2;
+            color: root.on ? Theme.on-ink : Theme.ink-2;
             vertical-alignment: center;
         }
     }
@@ -300,7 +300,7 @@ export component StoreView inherits Flickable {
         if AppState.store-error != "": Text {
             text: AppState.store-error;
             font-size: 14px;
-            color: #FF9A8A;
+            color: Theme.error-text;
             wrap: word-wrap;
         }
 
@@ -352,7 +352,7 @@ export component ProductView inherits Flickable {
 
         Rectangle {
             border-radius: 32px;
-            background: #12101480;
+            background: Theme.pane(0.5);
             border-width: 1px;
             border-color: Theme.line;
             HorizontalLayout {
@@ -467,7 +467,7 @@ export component ProductView inherits Flickable {
                     if AppState.product-error != "": Text {
                         text: AppState.product-error;
                         font-size: 13px;
-                        color: #FF9A8A;
+                        color: Theme.error-text;
                         wrap: word-wrap;
                     }
                 }
@@ -582,11 +582,11 @@ export component ProductView inherits Flickable {
         close-policy: close-on-click-outside;
         Rectangle {
             border-radius: 24px;
-            background: #16181FF2;
+            background: Theme.popup;
             border-width: 1px;
             border-color: Theme.line-strong;
             drop-shadow-blur: 60px;
-            drop-shadow-color: #000000CC;
+            drop-shadow-color: Theme.shade(0.8);
             VerticalLayout {
                 padding: 24px;
                 spacing: 14px;

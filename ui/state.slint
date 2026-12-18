@@ -55,6 +55,8 @@ export global AppState {
     in property <bool> has-current;
     in property <BookItem> current;
     in property <color> ambient: #C4572E;
+    // Glows for the library screens when nothing is playing, from the newest covers.
+    in property <[color]> shelf-glows: [#C4572E, #3B4CCA, #1F7A6A];
     in property <bool> playing;
     in property <string> chapter-label;   // "Chapter 14 · The Drowned Archive"
     in property <string> chapter-short;   // "Ch. 14 · The Drowned Archive"

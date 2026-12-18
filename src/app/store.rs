@@ -88,6 +88,7 @@ impl App {
             (false, true) => p.series.clone(),
             (false, false) => format!("{}, Book {}", p.series, p.series_seq),
         };
+        let glows = art::swatch_palette(&sw);
         let book = BookItem {
             id: -1,
             title: p.title.clone().into(),
@@ -103,7 +104,9 @@ impl App {
             shape: rgb(sw.shape),
             ink: rgb(sw.ink),
             pattern: sw.pattern,
-            ambient: rgb(sw.glow),
+            ambient: rgb(glows[0]),
+            ambient2: rgb(glows[1]),
+            ambient3: rgb(glows[2]),
             duration: if p.runtime_min > 0 { length(p.runtime_min * 60_000).into() } else { "".into() },
             remote: true,
             ..Default::default()

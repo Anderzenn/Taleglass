@@ -284,12 +284,44 @@ impl App {
             self.start_sync(false);
         }
         self.update_tray();
+        self.refresh_palettes();
         if !self.ffmpeg_ok {
             self.toast("FFmpeg isn't installed, so books can't be played yet. See Settings.");
         }
     }
 
     // ── Library data ─────────────────────────────────────────────────
+
+    /// Libraries from before 0.6 kept one colour per cover. Work out the full palettes in
+    /// the background, once.
+    fn refresh_palettes(&mut self) {
+        let old: Vec<i64> = self
+            .books
+            .iter()
+            .filter(|b| b.cover_path.as_ref().is_some_and(|p| p.exists()) && !b.ambient.contains(','))
+            .map(|b| b.id)
+            .collect();
+        if old.is_empty() {
+            return;
+        }
+        let db_path = self.paths.database();
+        thread::spawn(move || {
+            let Ok(db) = Db::open(&db_path) else { return };
+            let Ok(books) = db.books() else { return };
+            for mut b in books.into_iter().filter(|b| old.contains(&b.id)) {
+                scan::apply_colours(&mut b);
+                if let Err(e) = db.save_book(&b) {
+                    log::warn!("saving colours: {e:#}");
+                }
+            }
+            post(|a| {
+                a.reload_books();
+                a.refresh_library_lists();
+                a.refresh_now_playing();
+                a.refresh_page();
+            });
+        });
+    }
 
     fn reload_books(&mut self) {
         match self.db.books() {
@@ -337,6 +369,7 @@ impl App {
         };
         let seq_status =
             if b.series_seq.is_empty() { status.to_string() } else { format!("{} · {status}", b.series_seq) };
+        let glows = palette(&b.ambient, &sw);
         BookItem {
             id: b.id as i32,
             title: b.title.clone().into(),
@@ -352,7 +385,9 @@ impl App {
             shape: rgb(sw.shape),
             ink: rgb(sw.ink),
             pattern: sw.pattern,
-            ambient: parse_hex(&b.ambient).unwrap_or(rgb(sw.glow)),
+            ambient: glows[0],
+            ambient2: glows[1],
+            ambient3: glows[2],
             progress: b.progress(),
             duration: length(b.duration_ms).into(),
             left: if b.finished { "Finished".into() } else { format!("{} left", length(left_ms)).into() },
@@ -416,7 +451,24 @@ impl App {
         let free = fs2::available_space(&probe_dir).unwrap_or(0);
         let total = used + free;
 
+        // With nothing playing, the library glows take one colour each from the newest covers.
+        let mut shelf: Vec<slint::Color> = recent
+            .iter()
+            .filter(|b| b.cover_path.is_some())
+            .take(3)
+            .map(|b| palette(&b.ambient, &art::swatch_for(&b.title))[0])
+            .collect();
+        if let Some(first) = recent.first() {
+            let more = palette(&first.ambient, &art::swatch_for(&first.title));
+            while shelf.len() < 3 {
+                shelf.push(more[shelf.len()]);
+            }
+        }
+
         let st = self.state();
+        if shelf.len() == 3 {
+            st.set_shelf_glows(model(shelf));
+        }
         st.set_library_empty(self.books.is_empty());
         st.set_recent(recent_items);
         st.set_up_next(next_items);
@@ -3010,4 +3062,15 @@ mod tests {
         assert_eq!(sort_title("The Long Signal"), "long signal");
         assert_eq!(sort_title("A Field Guide"), "field guide");
     }
+}
+
+/// A book's three glow colours, from the list saved with it. Older libraries saved only one:
+/// the others come from the title's swatch until the cover is looked at again.
+fn palette(saved: &str, sw: &art::Swatch) -> [slint::Color; 3] {
+    let fallback = art::swatch_palette(sw);
+    let mut out = fallback.map(|c| slint::Color::from_rgb_u8(c.0, c.1, c.2));
+    for (i, c) in saved.split(',').filter_map(parse_hex).take(3).enumerate() {
+        out[i] = c;
+    }
+    out
 }

@@ -3,7 +3,7 @@
 use slint::ComponentHandle;
 
 use super::{with_app, App, SPEEDS};
-use crate::{AppState, Opts};
+use crate::{AppState, Opts, Theme};
 
 /// Choices offered for the skip buttons, in seconds.
 pub const SKIPS: [i32; 6] = [5, 10, 15, 30, 45, 60];
@@ -16,6 +16,9 @@ fn index_of(list: &[i32], v: i32) -> i32 {
 
 impl App {
     pub(super) fn refresh_opts(&mut self) {
+        for theme in [self.main.global::<Theme>(), self.compact.global::<Theme>()] {
+            theme.set_mode(self.settings.theme);
+        }
         let s = &self.settings;
         let opts = Opts {
             start_page: s.start_page,
@@ -39,6 +42,7 @@ impl App {
             keep_original: s.keep_original,
             activation_bytes: s.activation_bytes.clone().into(),
             cover_tint: s.cover_tint,
+            theme: s.theme,
             show_time_left: s.show_time_left,
             check_updates: s.check_updates,
             auto_update: s.auto_update,
@@ -100,6 +104,7 @@ impl App {
             "rewind-sync" => s.rewind_after_sync_secs = REWINDS[idx.min(REWINDS.len() - 1)],
             "library-sort" => s.library_sort = i.clamp(0, 4),
             "file-layout" => s.file_layout = i.clamp(0, 2),
+            "theme" => s.theme = i.clamp(0, 2),
             _ => {
                 log::warn!("unknown setting {key}");
                 return;

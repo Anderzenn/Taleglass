@@ -11,6 +11,14 @@ Books you download from Audible are saved as M4B files with chapters and covers.
 
 Not affiliated with Amazon or Audible.
 
+## Why Taleglass
+
+Most of my listening goes through Audible, and on Linux that meant the web player in a browser
+tab or a handful of command-line tools to get the files out. There are good players for local
+audiobooks, but none of them knew about Audible, and the Audible tools never felt like something
+you'd keep open all day. Taleglass started as a small project to get one program that does both
+and fits in on the desktop. It grew from there, and now runs on Windows and macOS too.
+
 ## Features
 
 - Remembers your place in every book and syncs it with Audible, so you can switch between devices.

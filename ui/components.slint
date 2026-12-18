@@ -104,7 +104,7 @@ export component Btn inherits Rectangle {
 
     private property <color> fg: !enabled ? Theme.muted
         : kind == "primary" ? Theme.accent-ink
-        : kind == "on" ? #111318
+        : kind == "on" ? Theme.on-ink
         : kind == "tint" ? Theme.accent-hover
         : kind == "ghost" ? (ta.has-hover ? Theme.ink : Theme.ink-2)
         : Theme.ink;
@@ -112,12 +112,12 @@ export component Btn inherits Rectangle {
     height: h;
     border-radius: radius;
     background: kind == "primary" ? (ta.has-hover && enabled ? Theme.accent-hover : Theme.accent)
-        : kind == "glass" ? (ta.has-hover && enabled ? #FFFFFF1F : #FFFFFF12)
+        : kind == "glass" ? (ta.has-hover && enabled ? Theme.veil(0.12) : Theme.veil(0.07))
         : kind == "on" ? Theme.ink
         : kind == "tint" ? Theme.accent-soft
-        : ta.has-hover && enabled ? #FFFFFF14 : transparent;
+        : ta.has-hover && enabled ? Theme.veil(0.08) : transparent;
     border-width: kind == "glass" || kind == "tint" ? 1px : 0px;
-    border-color: kind == "tint" ? Theme.accent-line : #FFFFFF24;
+    border-color: kind == "tint" ? Theme.accent-line : Theme.veil(0.14);
     drop-shadow-blur: kind == "primary" ? 24px : 0px;
     drop-shadow-offset-y: kind == "primary" ? 8px : 0px;
     drop-shadow-color: kind == "primary" ? #FFB46B55 : transparent;
@@ -176,10 +176,10 @@ export component IconBtn inherits Rectangle {
     height: h;
     border-radius: h / 2;
     background: kind == "primary" ? (ta.has-hover ? Theme.accent-hover : Theme.accent)
-        : kind == "glass" ? (ta.has-hover ? #FFFFFF1F : #FFFFFF12)
-        : ta.has-hover ? #FFFFFF14 : transparent;
+        : kind == "glass" ? (ta.has-hover ? Theme.veil(0.12) : Theme.veil(0.07))
+        : ta.has-hover ? Theme.veil(0.08) : transparent;
     border-width: kind == "glass" ? 1px : 0px;
-    border-color: #FFFFFF24;
+    border-color: Theme.veil(0.14);
     drop-shadow-blur: kind == "primary" ? 28px : 0px;
     drop-shadow-offset-y: kind == "primary" ? 10px : 0px;
     drop-shadow-color: kind == "primary" ? #FFB46B66 : transparent;
@@ -230,10 +230,10 @@ export component Eyebrow inherits Text {
 export component Chip inherits Rectangle {
     in property <string> text;
     in property <string> icon;
-    in property <color> ink: #E2E5EC;
+    in property <color> ink: Theme.ink-2;
     height: 28px;
     border-radius: 14px;
-    background: #FFFFFF14;
+    background: Theme.veil(0.08);
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;
@@ -259,7 +259,7 @@ export component Kbd inherits Rectangle {
     height: 22px;
     border-radius: 6px;
     border-width: 1px;
-    border-color: #FFFFFF29;
+    border-color: Theme.veil(0.16);
     HorizontalLayout {
         padding-left: 7px;
         padding-right: 7px;
@@ -285,7 +285,7 @@ export component Glass inherits Rectangle {
 export component Orb inherits Rectangle {
     in property <color> tint;
     in property <float> strength: 0.5;
-    background: @radial-gradient(circle, tint.with-alpha(strength) 0%, tint.with-alpha(strength * 0.55) 30%, tint.with-alpha(strength * 0.18) 52%, tint.with-alpha(0) 70%);
+    background: @radial-gradient(circle, tint.with-alpha(strength * Theme.glow-scale) 0%, tint.with-alpha(strength * Theme.glow-scale * 0.55) 30%, tint.with-alpha(strength * Theme.glow-scale * 0.18) 52%, tint.with-alpha(0) 70%);
 }
 
 export component Bar inherits Rectangle {
@@ -343,7 +343,7 @@ export component Scrubber inherits Rectangle {
         background: #FFFFFF;
         drop-shadow-blur: 8px;
         drop-shadow-offset-y: 2px;
-        drop-shadow-color: #00000080;
+        drop-shadow-color: Theme.shade(0.5);
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -525,9 +525,9 @@ export component SearchField inherits Rectangle {
 
     height: 40px;
     border-radius: 20px;
-    background: input.has-focus ? #FFFFFF17 : #FFFFFF12;
+    background: input.has-focus ? Theme.veil(0.09) : Theme.veil(0.07);
     border-width: 1px;
-    border-color: input.has-focus ? #FFFFFF33 : #FFFFFF1A;
+    border-color: input.has-focus ? Theme.veil(0.2) : Theme.veil(0.1);
 
     HorizontalLayout {
         padding-left: 14px;
@@ -588,9 +588,9 @@ export component Field inherits Rectangle {
     callback accepted(string);
     height: Theme.h-md;
     border-radius: 12px;
-    background: #FFFFFF0F;
+    background: Theme.veil(0.06);
     border-width: 1px;
-    border-color: input.has-focus ? Theme.accent-line : #FFFFFF1A;
+    border-color: input.has-focus ? Theme.accent-line : Theme.veil(0.1);
     HorizontalLayout {
         padding-left: 14px;
         padding-right: 14px;
@@ -636,9 +636,9 @@ export component AppMark inherits Rectangle {
         width: 18px;
         height: 22px;
         border-radius: 6px;
-        background: #FFFFFF47;
+        background: Theme.veil(0.28);
         border-width: 1px;
-        border-color: #FFFFFF80;
+        border-color: Theme.veil(0.5);
     }
 }
 
@@ -691,12 +691,12 @@ export component CaptionButtons inherits HorizontalLayout {
         height: Theme.platform == OsKind.windows ? 32px : 40px;
         border-radius: Theme.platform == OsKind.windows ? 0px : 20px;
         border-top-right-radius: Theme.platform == OsKind.windows && kind == 2 && !root.maximized ? 8px : self.border-radius;
-        background: Theme.platform == OsKind.windows && t.has-hover ? (kind == 2 ? (t.pressed ? #C42B1CCC : #C42B1C) : (t.pressed ? #FFFFFF0F : #FFFFFF17)) : transparent;
+        background: Theme.platform == OsKind.windows && t.has-hover ? (kind == 2 ? (t.pressed ? #C42B1CCC : #C42B1C) : (t.pressed ? Theme.veil(0.06) : Theme.veil(0.09))) : transparent;
         if Theme.platform != OsKind.windows: Rectangle {
             width: 24px;
             height: 24px;
             border-radius: 12px;
-            background: t.has-hover ? #FFFFFF2E : #FFFFFF17;
+            background: t.has-hover ? Theme.veil(0.18) : Theme.veil(0.09);
         }
         if Theme.platform != OsKind.windows: Icon {
             data: glyph;

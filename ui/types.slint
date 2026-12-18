@@ -19,6 +19,8 @@ export struct BookItem {
     ink: color,                // text on the cover
     pattern: int,              // which motif to draw (0–4)
     ambient: color,            // colour used for the window's glow
+    ambient2: color,           // two more colours from the cover, for the other glows
+    ambient3: color,
     progress: float,           // 0..1
     duration: string,          // "14 h 38 m"
     left: string,              // "4 h 12 m left"
@@ -126,6 +128,7 @@ export struct Opts {
     keep-original: bool,
     activation-bytes: string,
     cover-tint: bool,
+    theme: int,                 // 0 dark, 1 light, 2 system
     show-time-left: bool,
     check-updates: bool,
     auto-update: bool,

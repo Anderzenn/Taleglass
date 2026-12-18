@@ -29,6 +29,7 @@ component Ambient inherits Rectangle {
     in property <Page> page;
     in property <color> glow;
     in property <color> glow2;
+    in property <color> glow3;
     clip: true;
     // Library screens
     if page != Page.player && page != Page.book && page != Page.product: Rectangle {
@@ -43,14 +44,14 @@ component Ambient inherits Rectangle {
             cx: parent.width + 140px - 280px;
             cy: 160px + 280px;
             d: 560px;
-            tint: Theme.orb-blue;
+            tint: root.glow2;
             strength: 0.38;
         }
         Glow {
             cx: -120px + 280px;
             cy: parent.height + 220px - 280px;
             d: 560px;
-            tint: Theme.orb-teal;
+            tint: root.glow3;
             strength: 0.34;
         }
     }
@@ -68,13 +69,13 @@ component Ambient inherits Rectangle {
             cy: 260px + 210px;
             d: 420px;
             tint: root.glow2;
-            strength: 0.22;
+            strength: 0.3;
         }
         Glow {
             cx: parent.width + 160px - 320px;
             cy: parent.height + 200px - 320px;
             d: 640px;
-            tint: Theme.orb-blue;
+            tint: root.glow3;
             strength: 0.30;
         }
     }
@@ -92,13 +93,13 @@ component Ambient inherits Rectangle {
             cy: 40px + 260px;
             d: 520px;
             tint: root.glow2;
-            strength: 0.16;
+            strength: 0.26;
         }
         Glow {
             cx: parent.width + 100px - 300px;
             cy: parent.height + 180px - 300px;
             d: 600px;
-            tint: Theme.orb-teal;
+            tint: root.glow3;
             strength: 0.32;
         }
     }
@@ -211,7 +212,7 @@ component Divider inherits Rectangle {
     Rectangle {
         width: 1px;
         height: 20px;
-        background: #FFFFFF1F;
+        background: Theme.veil(0.12);
     }
 }
 
@@ -227,9 +228,14 @@ export component MainWindow inherits Window {
     min-height: 620px;
 
     private property <bool> library-page: AppState.page != Page.player && AppState.page != Page.book && AppState.page != Page.settings && AppState.page != Page.product;
-    private property <color> glow: !AppState.opts.cover-tint ? #C4572E : AppState.page == Page.book ? AppState.detail.ambient : AppState.page == Page.product ? AppState.product.book.ambient : AppState.has-current ? AppState.ambient : #C4572E;
-    private property <color> glow2: !AppState.opts.cover-tint ? #2E4A6B : AppState.page == Page.book ? AppState.detail.tint : AppState.page == Page.product ? AppState.product.book.tint : AppState.current.tint;
-    animate glow, glow2 { duration: 900ms; easing: ease-in-out; }
+    // The background glows: the open book's cover colours, the playing book's, or a mix of the
+    // newest covers when nothing is playing.
+    private property <BookItem> glow-book: AppState.page == Page.book ? AppState.detail : AppState.page == Page.product ? AppState.product.book : AppState.current;
+    private property <bool> from-book: AppState.page == Page.book || AppState.page == Page.product || AppState.has-current;
+    private property <color> glow: !AppState.opts.cover-tint ? #C4572E : from-book ? glow-book.ambient : AppState.shelf-glows[0];
+    private property <color> glow2: !AppState.opts.cover-tint ? Theme.orb-blue : from-book ? glow-book.ambient2 : AppState.shelf-glows[1];
+    private property <color> glow3: !AppState.opts.cover-tint ? Theme.orb-teal : from-book ? glow-book.ambient3 : AppState.shelf-glows[2];
+    animate glow, glow2, glow3 { duration: 900ms; easing: ease-in-out; }
     private property <length> popup-x;
     private property <length> popup-y;
 
@@ -307,13 +313,14 @@ export component MainWindow inherits Window {
         }
 
         Rectangle {
-            background: AppState.page == Page.player ? #0A0807 : AppState.page == Page.book || AppState.page == Page.product ? #08080B : Theme.bg;
+            background: AppState.page == Page.player ? Theme.bg-deep : AppState.page == Page.book || AppState.page == Page.product ? Theme.bg-deep : Theme.bg;
             border-radius: AppState.custom-chrome && !AppState.maximized && Theme.platform != OsKind.windows ? 0px : 0px;
 
             Ambient {
                 page: AppState.page;
                 glow: root.glow;
                 glow2: root.glow2;
+                glow3: root.glow3;
             }
 
             VerticalLayout {
@@ -501,7 +508,7 @@ export component MainWindow inherits Window {
                         y: 0;
                         width: 46px;
                         height: 32px;
-                        background: gear-touch.has-hover ? (gear-touch.pressed ? #FFFFFF0F : #FFFFFF17) : transparent;
+                        background: gear-touch.has-hover ? (gear-touch.pressed ? Theme.veil(0.06) : Theme.veil(0.09)) : transparent;
                         Icon {
                             x: (parent.width - self.width) / 2;
                             y: (parent.height - self.height) / 2;
@@ -610,11 +617,11 @@ export component MainWindow inherits Window {
                 width: min(parent.width - 64px, toast-text.preferred-width + 40px);
                 Rectangle {
                 border-radius: 22px;
-                background: #1C1E28F0;
+                background: Theme.toast;
                 border-width: 1px;
-                border-color: #FFFFFF24;
+                border-color: Theme.veil(0.14);
                 drop-shadow-blur: 30px;
-                drop-shadow-color: #00000099;
+                drop-shadow-color: Theme.shade(0.6);
                 toast-text := Text {
                     text: AppState.toast;
                     font-size: 13px;
@@ -636,11 +643,11 @@ export component MainWindow inherits Window {
         width: 260px;
         Rectangle {
             border-radius: 16px;
-            background: #1A1C25F5;
+            background: Theme.popup;
             border-width: 1px;
-            border-color: #FFFFFF24;
+            border-color: Theme.veil(0.14);
             drop-shadow-blur: 30px;
-            drop-shadow-color: #000000AA;
+            drop-shadow-color: Theme.shade(0.67);
             VerticalLayout {
                 padding: 8px;
                 spacing: 2px;
@@ -655,7 +662,7 @@ export component MainWindow inherits Window {
                 for o[i] in AppState.outputs: Rectangle {
                     height: 40px;
                     border-radius: 10px;
-                    background: ota.has-hover ? #FFFFFF14 : transparent;
+                    background: ota.has-hover ? Theme.veil(0.08) : transparent;
                     HorizontalLayout {
                         padding-left: 10px;
                         padding-right: 10px;
@@ -690,11 +697,11 @@ export component MainWindow inherits Window {
         width: 260px;
         Rectangle {
             border-radius: 16px;
-            background: #1A1C25F5;
+            background: Theme.popup;
             border-width: 1px;
-            border-color: #FFFFFF24;
+            border-color: Theme.veil(0.14);
             drop-shadow-blur: 30px;
-            drop-shadow-color: #000000AA;
+            drop-shadow-color: Theme.shade(0.67);
             VerticalLayout {
                 padding: 8px;
                 spacing: 2px;
@@ -709,7 +716,7 @@ export component MainWindow inherits Window {
                 for c in AppState.detail-collections: Rectangle {
                     height: 40px;
                     border-radius: 10px;
-                    background: cta.has-hover ? #FFFFFF14 : transparent;
+                    background: cta.has-hover ? Theme.veil(0.08) : transparent;
                     HorizontalLayout {
                         padding-left: 10px;
                         padding-right: 10px;
@@ -754,7 +761,7 @@ export component CompactWindow inherits Window {
     icon: @image-url("../assets/taleglass.png");
     no-frame: true;
     always-on-top: AppState.compact-pinned;
-    background: #0B0908;
+    background: Theme.bg-deep;
     default-font-family: Theme.font;
     width: 400px;
     height: 680px;
@@ -795,9 +802,9 @@ export component CompactWindow inherits Window {
                 strength: 0.35;
             }
             Rectangle {
-                background: #14121461;
+                background: Theme.pane(0.38);
                 border-width: 1px;
-                border-color: #FFFFFF1F;
+                border-color: Theme.veil(0.12);
             }
 
             TouchArea {
@@ -830,7 +837,7 @@ export component CompactWindow inherits Window {
                             width: 40px;
                             height: 5px;
                             border-radius: 3px;
-                            background: #FFFFFF47;
+                            background: Theme.veil(0.28);
                         }
                     }
                     IconBtn {
@@ -907,7 +914,7 @@ export component CompactWindow inherits Window {
                 Scrubber {
                     value: AppState.chapter-progress;
                     fill: Theme.accent;
-                    track: #FFFFFF2E;
+                    track: Theme.veil(0.18);
                     seek(v) => {
                         AppState.seek-chapter(v);
                     }
@@ -1031,7 +1038,7 @@ export component UpdateWindow inherits Window {
 
     Rectangle {
         border-radius: 22px;
-        background: #0E0F15;
+        background: Theme.bg;
         border-width: 1px;
         border-color: Theme.line-strong;
         clip: true;
@@ -1072,7 +1079,7 @@ export component UpdateWindow inherits Window {
             Text {
                 text: root.status;
                 font-size: 14px;
-                color: root.failed ? #FF9C8A : Theme.ink-4;
+                color: root.failed ? Theme.error-text : Theme.ink-4;
                 wrap: word-wrap;
                 min-height: 20px;
             }

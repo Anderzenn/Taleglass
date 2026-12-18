@@ -8,6 +8,8 @@ import "fonts/Geist-Bold.ttf";
 import "fonts/GeistMono-Regular.ttf";
 import "fonts/GeistMono-Medium.ttf";
 
+import { Palette } from "std-widgets.slint";
+
 export enum OsKind { linux, macos, windows }
 
 export global Metrics {
@@ -16,44 +18,66 @@ export global Metrics {
 }
 
 export global Theme {
-    // Surfaces
-    out property <color> bg: #07080C;
-    out property <color> glass: #12141C8C;          // rgba(18,20,28,.55)
-    out property <color> glass-soft: #12141C80;     // rgba(18,20,28,.50)
-    out property <color> glass-bar: #181A249E;      // rgba(24,26,36,.62)
-    out property <color> line: #FFFFFF17;           // rgba(255,255,255,.09)
-    out property <color> line-strong: #FFFFFF1C;    // rgba(255,255,255,.11)
-    out property <color> fill-1: #FFFFFF0F;         // .06
-    out property <color> fill-2: #FFFFFF12;         // .07
-    out property <color> fill-3: #FFFFFF1F;         // .12
-    out property <color> track: #FFFFFF24;          // .14
+    // 0 dark, 1 light, 2 follow the system.
+    in-out property <int> mode: 0;
+    out property <bool> light: mode == 1 || (mode == 2 && Palette.color-scheme == ColorScheme.light);
 
-    // Text
-    out property <color> ink: #F2F4F8;
-    out property <color> ink-2: #D5D9E3;
-    out property <color> ink-3: #C9CEDA;
-    out property <color> ink-4: #B9BFCC;
-    out property <color> ink-5: #B4BACA;
-    out property <color> ink-6: #A9AFBE;
-    out property <color> muted: #9AA1B2;
+    // A see-through layer over the window: white on dark, near-black on light.
+    public pure function veil(alpha: float) -> color {
+        return light ? #14161C.with-alpha(alpha * 0.85) : #FFFFFF.with-alpha(alpha);
+    }
+    // A glass panel: dark smoked glass, or frosted white.
+    public pure function pane(alpha: float) -> color {
+        return light ? #FFFFFF.with-alpha(min(1, alpha * 1.25)) : #12141C.with-alpha(alpha);
+    }
+    // Drop shadows are lighter on a light window.
+    public pure function shade(alpha: float) -> color {
+        return #000000.with-alpha(light ? alpha * 0.35 : alpha);
+    }
 
-    // Accent: only for actions and progress
+    out property <color> bg: light ? #F1EEE9 : #07080C;
+    // Behind the player and book pages, which carry stronger colour.
+    out property <color> bg-deep: light ? #EEEAE4 : #09080A;
+    out property <color> glass: pane(0.55);
+    out property <color> glass-soft: pane(0.50);
+    out property <color> glass-bar: light ? #FFFFFFB8 : #181A249E;
+    out property <color> popup: light ? #FFFFFFF5 : #1A1C25F5;
+    out property <color> toast: light ? #FFFFFFF2 : #1C1E28F0;
+    out property <color> line: veil(0.09);
+    out property <color> line-strong: veil(0.11);
+    out property <color> fill-1: veil(0.06);
+    out property <color> fill-2: veil(0.07);
+    out property <color> fill-3: veil(0.12);
+    out property <color> track: veil(0.14);
+
+    out property <color> ink: light ? #14161C : #F2F4F8;
+    out property <color> ink-2: light ? #2B2F39 : #D5D9E3;
+    out property <color> ink-3: light ? #3A3F4B : #C9CEDA;
+    out property <color> ink-4: light ? #4A505D : #B9BFCC;
+    out property <color> ink-5: light ? #555B68 : #B4BACA;
+    out property <color> ink-6: light ? #5E6471 : #A9AFBE;
+    out property <color> muted: light ? #6B7180 : #9AA1B2;
+    // Text on something filled with `ink`.
+    out property <color> on-ink: light ? #F6F4F0 : #0B0C10;
+
     out property <color> accent: #FFB46B;
-    out property <color> accent-hover: #FFC48A;
+    out property <color> accent-hover: light ? #B8611F : #FFC48A;
     out property <color> accent-ink: #1A0F06;
-    out property <color> accent-soft: #FFB46B29;    // .16
-    out property <color> accent-line: #FFB46B61;    // .38
-    out property <color> accent-text: #FFD3A8;
-    out property <color> ok: #6FD3B4;
-    out property <color> ok-soft: #6FD3B424;
-    out property <color> ok-text: #9BE6CC;
+    out property <color> accent-soft: light ? #F08A2E2E : #FFB46B29;
+    out property <color> accent-line: light ? #E07A2080 : #FFB46B61;
+    out property <color> accent-text: light ? #A4500F : #FFD3A8;
+    out property <color> accent-text-hover: light ? #7E3A06 : #FFE0BF;
+    out property <color> ok: light ? #22936F : #6FD3B4;
+    out property <color> ok-soft: light ? #22936F24 : #6FD3B424;
+    out property <color> ok-text: light ? #17714F : #9BE6CC;
     out property <color> danger: #C42B1C;
+    out property <color> error-text: light ? #B3261E : #FF9C8A;
 
-    // Secondary ambient orbs (the first orb follows the book that is playing)
     out property <color> orb-blue: #3B4CCA;
     out property <color> orb-teal: #1F7A6A;
+    // Glows are softer on a light window.
+    out property <float> glow-scale: light ? 0.55 : 1;
 
-    // Control heights: small, default, large and the play button
     out property <length> h-sm: 36px;
     out property <length> h-md: 44px;
     out property <length> h-lg: 52px;

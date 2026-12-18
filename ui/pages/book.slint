@@ -11,9 +11,9 @@ component Stat inherits Rectangle {
     in property <bool> mono;
     height: 70px;
     border-radius: 16px;
-    background: #FFFFFF0D;
+    background: Theme.veil(0.05);
     border-width: 1px;
-    border-color: #FFFFFF12;
+    border-color: Theme.veil(0.07);
     VerticalLayout {
         padding-left: 16px;
         padding-right: 16px;
@@ -113,7 +113,7 @@ export component BookView inherits Flickable {
 
         Rectangle {
             border-radius: 32px;
-            background: #12101480;
+            background: Theme.pane(0.5);
             border-width: 1px;
             border-color: Theme.line;
             HorizontalLayout {
@@ -192,9 +192,9 @@ export component BookView inherits Flickable {
                     if AppState.detail.downloading: Rectangle {
                         height: Theme.h-lg;
                         border-radius: Theme.h-lg / 2;
-                        background: #FFFFFF12;
+                        background: Theme.veil(0.07);
                         border-width: 1px;
-                        border-color: #FFFFFF24;
+                        border-color: Theme.veil(0.14);
                         clip: true;
                         Rectangle {
                             x: 0;
@@ -296,7 +296,7 @@ export component BookView inherits Flickable {
                         Text {
                             text: AppState.detail.author;
                             font-size: 15px;
-                            color: author-ta.has-hover ? #FFE0BF : Theme.accent-hover;
+                            color: author-ta.has-hover ? Theme.accent-text-hover : Theme.accent-hover;
                             overflow: elide;
                             author-ta := TouchArea {
                                 mouse-cursor: pointer;
@@ -316,7 +316,7 @@ export component BookView inherits Flickable {
                         Text {
                             text: AppState.detail.narrator;
                             font-size: 15px;
-                            color: narr-ta.has-hover ? #FFE0BF : Theme.accent-hover;
+                            color: narr-ta.has-hover ? Theme.accent-text-hover : Theme.accent-hover;
                             overflow: elide;
                             narr-ta := TouchArea {
                                 mouse-cursor: pointer;
@@ -336,8 +336,8 @@ export component BookView inherits Flickable {
                         if AppState.detail-file != "": Chip {
                             text: AppState.detail-file;
                             icon: AppState.detail.on-disk ? Icons.offline : Icons.download;
-                            background: AppState.detail.on-disk ? Theme.ok-soft : #FFFFFF14;
-                            ink: AppState.detail.on-disk ? Theme.ok-text : #E2E5EC;
+                            background: AppState.detail.on-disk ? Theme.ok-soft : Theme.veil(0.08);
+                            ink: AppState.detail.on-disk ? Theme.ok-text : Theme.ink-2;
                         }
                     }
                     if AppState.detail-description != "": VerticalLayout {
@@ -370,7 +370,7 @@ export component BookView inherits Flickable {
                             Rectangle {
                                 y: parent.height - 24px;
                                 height: 24px;
-                                background: @linear-gradient(180deg, #12101400 0%, #121014 100%);
+                                background: @linear-gradient(180deg, Theme.pane(0) 0%, Theme.light ? #F3F0EB : #121014 100%);
                             }
                         }
                         if AppState.detail-description-long: HorizontalLayout {
@@ -441,7 +441,7 @@ export component BookView inherits Flickable {
                             spacing: AppState.detail-segments.length > 60 ? 1px : 3px;
                             for g in AppState.detail-segments: Rectangle {
                                 border-radius: 3px;
-                                background: g.state == 0 ? Theme.accent : #FFFFFF24;
+                                background: g.state == 0 ? Theme.accent : Theme.veil(0.14);
                                 drop-shadow-blur: g.state == 1 ? 10px : 0px;
                                 drop-shadow-color: g.state == 1 ? #FFB46BB3 : transparent;
                                 if g.state == 1: Rectangle {
@@ -464,7 +464,7 @@ export component BookView inherits Flickable {
                 col: 0;
                 horizontal-stretch: 1;
                 border-radius: 26px;
-                background: #1210147A;
+                background: Theme.pane(0.48);
                 border-width: 1px;
                 border-color: Theme.line;
                 VerticalLayout {
@@ -500,7 +500,7 @@ export component BookView inherits Flickable {
                 col: root.narrow ? 0 : 1;
                 horizontal-stretch: 1;
                 border-radius: 26px;
-                background: #1210147A;
+                background: Theme.pane(0.48);
                 border-width: 1px;
                 border-color: Theme.line;
                 VerticalLayout {

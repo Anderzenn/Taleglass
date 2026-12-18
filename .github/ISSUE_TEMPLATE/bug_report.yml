@@ -1,0 +1,68 @@
+name: Bug report
+description: Something doesn't work the way it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please don't paste anything from your Audible account (tokens, activation bytes, order numbers).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. …
+  - type: input
+    id: version
+    attributes:
+      label: Taleglass version
+      description: Settings → About.
+      placeholder: "0.6.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: System
+      options:
+        - Linux (AppImage)
+        - Linux (tarball)
+        - Linux (built from source)
+        - Windows
+        - macOS (Apple silicon)
+        - macOS (Intel)
+    validations:
+      required: true
+  - type: input
+    id: desktop
+    attributes:
+      label: Distribution and desktop
+      description: Linux only, e.g. "Arch, niri + DMS" or "Fedora 41, GNOME".
+  - type: dropdown
+    id: source
+    attributes:
+      label: Which books does it affect?
+      options:
+        - Audible books
+        - My own files
+        - Both / not book-related
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Start Taleglass from a terminal with `RUST_LOG=taleglass=debug` and paste what it prints around the problem.
+      render: text
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag images in here if they help.

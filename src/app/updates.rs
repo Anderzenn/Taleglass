@@ -279,6 +279,8 @@ impl App {
     fn open_splash(&mut self, version: &str) {
         let Ok(w) = UpdateWindow::new() else { return };
         w.global::<Theme>().set_platform(self.state_platform());
+        w.global::<Theme>().set_mode(self.settings.theme);
+        std::env::set_var(crate::updater::THEME_VAR, self.settings.theme.to_string());
         w.set_heading(format!("Updating to {version}").into());
         w.window().on_close_requested(|| slint::CloseRequestResponse::KeepWindowShown);
         // Over the middle of whichever window is open.

@@ -93,13 +93,12 @@ fn find_cover_file(dir: &Path) -> Option<PathBuf> {
 
 /// Fill in a book's colours from its cover (or from the palette when it has none).
 pub fn apply_colours(book: &mut Book) {
-    if let Some(cover) = &book.cover_path {
-        if let Some((glow, _)) = art::cover_colours(cover) {
-            book.ambient = crate::util::to_hex(glow);
-            return;
-        }
-    }
-    book.ambient = crate::util::to_hex(art::swatch_for(&book.title).glow);
+    let palette = book
+        .cover_path
+        .as_deref()
+        .and_then(art::cover_palette)
+        .unwrap_or_else(|| art::swatch_palette(&art::swatch_for(&book.title)));
+    book.ambient = palette.iter().map(|c| crate::util::to_hex(*c)).collect::<Vec<_>>().join(",");
 }
 
 /// `alone`: the book is the only one in its folder, so a cover.jpg there belongs to it.

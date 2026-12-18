@@ -14,7 +14,7 @@ component SectionItem inherits Rectangle {
     private property <bool> current: AppState.settings-section == index;
     height: 40px;
     border-radius: 12px;
-    background: current ? #FFFFFF14 : ta.has-hover ? #FFFFFF0A : transparent;
+    background: current ? Theme.veil(0.08) : ta.has-hover ? Theme.veil(0.04) : transparent;
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;
@@ -49,7 +49,7 @@ component Group inherits Rectangle {
     in property <string> title;
     in property <string> note;
     border-radius: 22px;
-    background: #12141C80;
+    background: Theme.glass-soft;
     border-width: 1px;
     border-color: Theme.line;
     VerticalLayout {
@@ -122,7 +122,7 @@ component Row inherits Rectangle {
     if !root.last: Rectangle {
         y: parent.height - 1px;
         height: 1px;
-        background: #FFFFFF0D;
+        background: Theme.veil(0.05);
     }
 }
 
@@ -134,7 +134,7 @@ component Switch inherits Rectangle {
     height: 26px;
     border-radius: 13px;
     opacity: enabled ? 1 : 0.4;
-    background: on ? Theme.accent : #FFFFFF24;
+    background: on ? Theme.accent : Theme.veil(0.14);
     animate background { duration: 150ms; }
     Rectangle {
         x: root.on ? parent.width - self.width - 3px : 3px;
@@ -142,7 +142,7 @@ component Switch inherits Rectangle {
         width: 20px;
         height: 20px;
         border-radius: 10px;
-        background: root.on ? Theme.accent-ink : #E6E9F0;
+        background: root.on ? Theme.accent-ink : (Theme.light ? #FFFFFF : #E6E9F0);
         animate x { duration: 150ms; easing: ease-out; }
     }
     TouchArea {
@@ -162,21 +162,21 @@ component Segmented inherits Rectangle {
     height: 34px;
     width: row.preferred-width;
     border-radius: 17px;
-    background: #FFFFFF0D;
+    background: Theme.veil(0.05);
     border-width: 1px;
-    border-color: #FFFFFF14;
+    border-color: Theme.veil(0.08);
     row := HorizontalLayout {
         padding: 3px;
         spacing: 2px;
         for o[i] in root.options: Rectangle {
             border-radius: 14px;
             width: label.preferred-width + 24px;
-            background: root.selected == i ? Theme.ink : seg-ta.has-hover ? #FFFFFF14 : transparent;
+            background: root.selected == i ? Theme.ink : seg-ta.has-hover ? Theme.veil(0.08) : transparent;
             label := Text {
                 text: o;
                 font-size: 12px;
                 font-weight: root.selected == i ? 600 : 400;
-                color: root.selected == i ? #0B0C10 : Theme.ink-3;
+                color: root.selected == i ? Theme.on-ink : Theme.ink-3;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
@@ -263,7 +263,7 @@ component Shortcut inherits Rectangle {
     if !root.last: Rectangle {
         y: parent.height - 1px;
         height: 1px;
-        background: #FFFFFF0D;
+        background: Theme.veil(0.05);
     }
 }
 
@@ -841,6 +841,17 @@ component AppearanceSection inherits VerticalLayout {
     }
     Group {
         Row {
+            title: "Theme";
+            note: "System follows your desktop's light or dark setting.";
+            Segmented {
+                options: ["Dark", "Light", "System"];
+                selected: AppState.opts.theme;
+                picked(i) => {
+                    AppState.set-choice("theme", i);
+                }
+            }
+        }
+        Row {
             title: "Tint the window with the cover";
             note: "Take the background glow from the cover of the book you're listening to.";
             Switch {
@@ -961,7 +972,7 @@ component AboutSection inherits VerticalLayout {
                 width: 120px;
                 height: 6px;
                 border-radius: 3px;
-                background: #FFFFFF14;
+                background: Theme.veil(0.08);
                 Rectangle {
                     x: 0px;
                     width: parent.width * AppState.update-progress;
@@ -1045,7 +1056,7 @@ component AboutSection inherits VerticalLayout {
             last: true;
             Icon {
                 data: AppState.ffmpeg-ok ? Icons.check : Icons.close;
-                tint: AppState.ffmpeg-ok ? Theme.ok : #FF9A8A;
+                tint: AppState.ffmpeg-ok ? Theme.ok : Theme.error-text;
             }
         }
     }
@@ -1075,7 +1086,7 @@ export component SettingsView inherits HorizontalLayout {
     Rectangle {
         width: 240px;
         border-radius: 26px;
-        background: #12141C80;
+        background: Theme.glass-soft;
         border-width: 1px;
         border-color: Theme.line;
         // Scrolls when the window is short.

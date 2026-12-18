@@ -18,7 +18,7 @@ component NavItem inherits Rectangle {
     callback clicked;
     height: 40px;
     border-radius: 12px;
-    background: current ? #FFFFFF1C : ta.has-hover ? #FFFFFF0F : transparent;
+    background: current ? Theme.veil(0.11) : ta.has-hover ? Theme.veil(0.06) : transparent;
     animate background { duration: 160ms; }
     accessible-role: button;
     accessible-label: text;
@@ -69,7 +69,7 @@ component NavItem inherits Rectangle {
 component AccountCard inherits Rectangle {
     height: 56px;
     border-radius: 14px;
-    background: ta.has-hover ? #FFFFFF12 : #FFFFFF0A;
+    background: ta.has-hover ? Theme.veil(0.07) : Theme.veil(0.04);
     animate background { duration: 160ms; }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -89,7 +89,7 @@ component AccountCard inherits Rectangle {
                 width: 32px;
                 height: 32px;
                 border-radius: 16px;
-                background: AppState.audible-connected ? Theme.accent-soft : #FFFFFF14;
+                background: AppState.audible-connected ? Theme.accent-soft : Theme.veil(0.08);
                 if AppState.audible-connected: Text {
                     text: AppState.audible-initial;
                     font-size: 14px;
@@ -362,7 +362,7 @@ component BookTile inherits Rectangle {
         border-radius: 16px;
         drop-shadow-blur: ta.has-hover ? 40px : 30px;
         drop-shadow-offset-y: ta.has-hover ? 20px : 14px;
-        drop-shadow-color: #000000AA;
+        drop-shadow-color: Theme.shade(0.67);
         background: root.book.tint;
         transform-scale: ta.pressed ? 0.97 : 1;
         animate y, drop-shadow-blur, drop-shadow-offset-y { duration: 220ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -408,7 +408,7 @@ component BookTile inherits Rectangle {
         Rectangle {
             border-radius: 16px;
             border-width: 1px;
-            border-color: ta.has-hover ? #FFFFFF40 : #FFFFFF14;
+            border-color: ta.has-hover ? Theme.veil(0.25) : Theme.veil(0.08);
             animate border-color { duration: 200ms; }
         }
     }
@@ -469,7 +469,7 @@ component GroupCard inherits Rectangle {
     callback clicked;
     height: 116px;
     border-radius: 22px;
-    background: ta.has-hover ? #1A1D28A0 : Theme.glass-soft;
+    background: ta.has-hover ? Theme.pane(0.63) : Theme.glass-soft;
     border-width: 1px;
     border-color: ta.has-hover ? Theme.line-strong : Theme.line;
     animate background, border-color { duration: 180ms; }
@@ -506,7 +506,7 @@ component GroupCard inherits Rectangle {
                 drop-shadow-blur: ta.has-hover ? 20px : 14px;
                 drop-shadow-offset-x: 4px;
                 drop-shadow-offset-y: 4px;
-                drop-shadow-color: #00000088;
+                drop-shadow-color: Theme.shade(0.53);
                 background: root.group.front.tint;
                 animate y, drop-shadow-blur { duration: 200ms; easing: ease-out; }
                 Cover {
@@ -651,7 +651,7 @@ component ContinueCard inherits Rectangle {
             spacing: 12px;
             Eyebrow {
                 text: "CONTINUE LISTENING";
-                color: Theme.accent;
+                color: Theme.light ? Theme.accent-text : Theme.accent;
             }
             Text {
                 text: AppState.current.title;
@@ -749,7 +749,7 @@ component ContinueCard inherits Rectangle {
             spacing: 24px;
             Rectangle {
                 width: 1px;
-                background: #FFFFFF14;
+                background: Theme.veil(0.08);
             }
             VerticalLayout {
                 spacing: 4px;
@@ -910,9 +910,9 @@ component SortPicker inherits Rectangle {
     height: Theme.h-sm;
     width: row.preferred-width;
     border-radius: self.height / 2;
-    background: ta.has-hover ? #FFFFFF1A : #FFFFFF0D;
+    background: ta.has-hover ? Theme.veil(0.1) : Theme.veil(0.05);
     border-width: 1px;
-    border-color: #FFFFFF1A;
+    border-color: Theme.veil(0.1);
     animate background { duration: 120ms; }
     row := HorizontalLayout {
         padding-left: 14px;
@@ -949,17 +949,17 @@ component SortPicker inherits Rectangle {
         duration: 160ms;
         Rectangle {
             border-radius: 16px;
-            background: #1A1C24F5;
+            background: Theme.popup;
             border-width: 1px;
             border-color: Theme.line-strong;
             drop-shadow-blur: 30px;
-            drop-shadow-color: #00000099;
+            drop-shadow-color: Theme.shade(0.6);
             VerticalLayout {
                 padding: 6px;
                 for n[i] in root.names: Rectangle {
                     height: 36px;
                     border-radius: 10px;
-                    background: item-ta.has-hover ? #FFFFFF14 : transparent;
+                    background: item-ta.has-hover ? Theme.veil(0.08) : transparent;
                     HorizontalLayout {
                         padding-left: 12px;
                         padding-right: 12px;
@@ -1097,7 +1097,7 @@ export component MiniPlayer inherits Rectangle {
     border-color: Theme.line-strong;
     drop-shadow-blur: 50px;
     drop-shadow-offset-y: 20px;
-    drop-shadow-color: #000000B3;
+    drop-shadow-color: Theme.shade(0.7);
 
     // A hairline of book progress along the top edge.
     Rectangle {
@@ -1105,7 +1105,7 @@ export component MiniPlayer inherits Rectangle {
         y: 0px;
         width: parent.width - 48px;
         height: 2px;
-        background: #FFFFFF0A;
+        background: Theme.veil(0.04);
         Rectangle {
             x: 0px;
             width: parent.width * AppState.book-progress;
@@ -1134,7 +1134,7 @@ export component MiniPlayer inherits Rectangle {
                         background: AppState.current.tint;
                         drop-shadow-blur: 16px;
                         drop-shadow-offset-y: 6px;
-                        drop-shadow-color: #00000080;
+                        drop-shadow-color: Theme.shade(0.5);
                         transform-scale: info-ta.has-hover ? 1.04 : 1;
                         animate transform-scale { duration: 180ms; easing: ease-out; }
                         Cover {
@@ -1295,9 +1295,9 @@ export component MiniPlayer inherits Rectangle {
                 Rectangle {
                     height: 40px;
                     border-radius: 20px;
-                    background: #FFFFFF08;
+                    background: Theme.veil(0.03);
                     border-width: 1px;
-                    border-color: #FFFFFF12;
+                    border-color: Theme.veil(0.07);
                     HorizontalLayout {
                         padding-left: 4px;
                         padding-right: 4px;
@@ -1339,7 +1339,7 @@ export component MiniPlayer inherits Rectangle {
                             Rectangle {
                                 width: 1px;
                                 height: 18px;
-                                background: #FFFFFF1A;
+                                background: Theme.veil(0.1);
                             }
                         }
                         VerticalLayout {

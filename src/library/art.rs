@@ -70,17 +70,15 @@ fn from_hsv(h: f32, s: f32, v: f32) -> (u8, u8, u8) {
     (((r + m) * 255.0) as u8, ((g + m) * 255.0) as u8, ((b + m) * 255.0) as u8)
 }
 
-/// Pick the most prominent vivid colour on a cover and tune it to work as a glow on a dark window.
-/// Returns (glow, average) colours.
-pub fn cover_colours(path: &Path) -> Option<(Rgb, Rgb)> {
-    let img = image::open(path).ok()?.thumbnail(32, 32).to_rgb8();
+/// The cover's three most prominent vivid colours, tuned to work as glows on the window.
+/// The first is the strongest. A cover with fewer distinct colours gets neighbouring hues.
+pub fn cover_palette(path: &Path) -> Option<[Rgb; 3]> {
+    let img = image::open(path).ok()?.thumbnail(48, 48).to_rgb8();
+    // Twelve hue bins of 30°, each with a weighted mean colour.
     let mut bins = [(0.0f32, 0.0f32, 0.0f32, 0.0f32); 12];
-    let (mut ar, mut ag, mut ab, mut n) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    let mut n = 0.0f32;
     for p in img.pixels() {
         let (r, g, b) = (p[0] as f32 / 255.0, p[1] as f32 / 255.0, p[2] as f32 / 255.0);
-        ar += r;
-        ag += g;
-        ab += b;
         n += 1.0;
         let (h, s, v) = to_hsv(r, g, b);
         let w = s * s * v;
@@ -93,14 +91,55 @@ pub fn cover_colours(path: &Path) -> Option<(Rgb, Rgb)> {
     if n == 0.0 {
         return None;
     }
-    let avg = ((ar / n * 255.0) as u8, (ag / n * 255.0) as u8, (ab / n * 255.0) as u8);
-    let best = bins.iter().max_by(|a, b| a.3.total_cmp(&b.3))?;
-    if best.3 < 0.5 {
-        // A black-and-white cover: use a calm blue.
-        return Some(((0x3B, 0x4C, 0xCA), avg));
+    let mut order: Vec<usize> = (0..12).collect();
+    order.sort_by(|a, b| bins[*b].3.total_cmp(&bins[*a].3));
+    let top = bins[order[0]].3;
+    if top < 0.5 {
+        // A black-and-white cover: calm blues.
+        return Some([(0x3B, 0x4C, 0xCA), (0x2E, 0x6A, 0x8E), (0x5A, 0x4A, 0x9E)]);
     }
-    let (h, s, _) = to_hsv(best.0 / best.3, best.1 / best.3, best.2 / best.3);
-    Some((from_hsv(h, s.clamp(0.55, 0.85), 0.78), avg))
+    let hue_of = |i: usize| {
+        let b = bins[i];
+        let (h, s, _) = to_hsv(b.0 / b.3, b.1 / b.3, b.2 / b.3);
+        (h, s)
+    };
+    let mut picked: Vec<(f32, f32)> = vec![hue_of(order[0])];
+    for &i in &order[1..] {
+        if picked.len() == 3 || bins[i].3 < top * 0.12 {
+            break;
+        }
+        let (h, s) = hue_of(i);
+        // Far enough round the colour wheel from the ones already picked.
+        if picked.iter().all(|(ph, _)| hue_gap(*ph, h) >= 45.0) {
+            picked.push((h, s));
+        }
+    }
+    // Not enough colours of its own: borrow neighbouring hues of the main one.
+    let (h0, s0) = picked[0];
+    let fill = [(h0 + 40.0) % 360.0, (h0 + 320.0) % 360.0];
+    let mut k = 0;
+    while picked.len() < 3 {
+        picked.push((fill[k], s0 * 0.85));
+        k += 1;
+    }
+    let tune = |(h, s): (f32, f32), v: f32| from_hsv(h, s.clamp(0.5, 0.85), v);
+    Some([tune(picked[0], 0.78), tune(picked[1], 0.72), tune(picked[2], 0.68)])
+}
+
+fn hue_gap(a: f32, b: f32) -> f32 {
+    let d = (a - b).abs() % 360.0;
+    d.min(360.0 - d)
+}
+
+/// Three glow colours for a book without a cover, from its typographic swatch.
+pub fn swatch_palette(sw: &Swatch) -> [Rgb; 3] {
+    let (r, g, b) = sw.glow;
+    let (h, s, _) = to_hsv(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0);
+    [
+        sw.glow,
+        from_hsv((h + 40.0) % 360.0, s.clamp(0.5, 0.85), 0.7),
+        from_hsv((h + 320.0) % 360.0, s.clamp(0.5, 0.85), 0.66),
+    ]
 }
 
 #[cfg(test)]
@@ -113,6 +152,12 @@ mod tests {
         let back = from_hsv(h, s, v);
         assert!((back.0 as i32 - 196).abs() <= 2, "{back:?}");
         assert!((back.1 as i32 - 87).abs() <= 2, "{back:?}");
+    }
+
+    #[test]
+    fn hue_gap_wraps() {
+        assert_eq!(hue_gap(350.0, 10.0), 20.0);
+        assert_eq!(hue_gap(90.0, 270.0), 180.0);
     }
 
     #[test]

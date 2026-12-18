@@ -106,6 +106,8 @@ pub struct Settings {
     // Appearance
     /// Tint the window with colours from the cover of the current book.
     pub cover_tint: bool,
+    /// 0 dark, 1 light, 2 follow the system.
+    pub theme: i32,
     /// Show time left in the book rather than the chapter's end time.
     pub show_time_left: bool,
     /// Look for new versions on GitHub.
@@ -147,6 +149,7 @@ impl Default for Settings {
             file_layout: 0,
             activation_bytes: String::new(),
             cover_tint: true,
+            theme: 0,
             show_time_left: false,
             check_updates: true,
             auto_update: true,

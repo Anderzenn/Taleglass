@@ -1,0 +1,28 @@
+name: Feature request
+description: An idea for something Taleglass could do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: The thing you're trying to do, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: Rough is fine. Sketches and screenshots of other apps are welcome.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Playback
+        - Library and collections
+        - Audible (sync, downloads, store)
+        - Look and feel
+        - Settings
+        - Installing and updates
+        - Something else

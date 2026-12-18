@@ -15,6 +15,8 @@ use crate::{OsKind, Theme, UpdateWindow};
 pub const FLAG: &str = "--finish-update";
 /// Where the splash was, so the helper's window opens in the same place ("x,y", physical pixels).
 pub const POSITION_VAR: &str = "TALEGLASS_SPLASH_AT";
+/// The theme the app was using, so the splash matches it.
+pub const THEME_VAR: &str = "TALEGLASS_THEME";
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Mode {
@@ -88,6 +90,7 @@ pub fn run(job: Job) -> Result<()> {
     } else {
         OsKind::Linux
     });
+    w.global::<Theme>().set_mode(std::env::var(THEME_VAR).ok().and_then(|v| v.parse().ok()).unwrap_or(0));
     w.window().on_close_requested(|| slint::CloseRequestResponse::KeepWindowShown);
     w.set_heading(format!("Updating to {}", job.version).into());
     w.set_status("Waiting for Taleglass to close…".into());

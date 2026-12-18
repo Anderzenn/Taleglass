@@ -18,7 +18,7 @@ component Waveform inherits Rectangle {
         height: 6px + clamp(h, 0, 1) * 50px;
         y: (root.height - self.height) / 2;
         border-radius: self.width / 2;
-        background: (i + 0.5) / root.n <= root.progress ? Theme.accent : #FFFFFF47;
+        background: (i + 0.5) / root.n <= root.progress ? Theme.accent : Theme.veil(0.28);
     }
     Rectangle {
         x: root.width * clamp(root.progress, 0, 1) - 1px;
@@ -26,7 +26,7 @@ component Waveform inherits Rectangle {
         width: 2px;
         height: root.height - 4px;
         border-radius: 1px;
-        background: #FFFFFF;
+        background: Theme.ink;
     }
     TouchArea {
         mouse-cursor: pointer;
@@ -41,7 +41,7 @@ component ChapterRow inherits Rectangle {
     callback clicked;
     height: 52px;
     border-radius: 14px;
-    background: ch.state == 1 ? Theme.accent-soft : ta.has-hover ? #FFFFFF0D : transparent;
+    background: ch.state == 1 ? Theme.accent-soft : ta.has-hover ? Theme.veil(0.05) : transparent;
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;
@@ -112,7 +112,7 @@ component BookmarkRow inherits Rectangle {
     private property <bool> editing;
     height: editing ? 104px : (bm.note != "" ? 72px : 52px);
     border-radius: 14px;
-    background: ta.has-hover ? #FFFFFF0D : transparent;
+    background: ta.has-hover ? Theme.veil(0.05) : transparent;
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
@@ -191,7 +191,7 @@ component Tab inherits Rectangle {
     callback clicked;
     height: Theme.h-sm;
     border-radius: 12px;
-    background: selected ? #FFFFFF24 : ta.has-hover ? #FFFFFF0D : transparent;
+    background: selected ? Theme.veil(0.14) : ta.has-hover ? Theme.veil(0.05) : transparent;
     Text {
         text: root.text;
         font-size: 13px;
@@ -209,9 +209,9 @@ component Tab inherits Rectangle {
 component SidePanel inherits Rectangle {
     private property <bool> editing-latest;
     border-radius: 28px;
-    background: #1210128C;
+    background: Theme.pane(0.55);
     border-width: 1px;
-    border-color: #FFFFFF1A;
+    border-color: Theme.veil(0.1);
     VerticalLayout {
         padding: 16px;
         spacing: 12px;
@@ -337,7 +337,7 @@ component SidePanel inherits Rectangle {
             border-radius: 18px;
             background: Theme.fill-1;
             border-width: 1px;
-            border-color: #FFFFFF14;
+            border-color: Theme.veil(0.08);
             VerticalLayout {
                 padding: 14px;
                 spacing: 10px;
@@ -454,7 +454,7 @@ export component PlayerView inherits Rectangle {
                     Rectangle {
                         border-radius: 26px;
                         border-width: 1px;
-                        border-color: #FFFFFF1F;
+                        border-color: Theme.veil(0.12);
                     }
                 }
             }
@@ -597,9 +597,9 @@ export component PlayerView inherits Rectangle {
                 Rectangle {
                     height: 52px;
                     border-radius: 26px;
-                    background: #14121480;
+                    background: Theme.pane(0.5);
                     border-width: 1px;
-                    border-color: #FFFFFF1A;
+                    border-color: Theme.veil(0.1);
                     HorizontalLayout {
                         padding-left: 8px;
                         padding-right: 8px;
@@ -641,7 +641,7 @@ export component PlayerView inherits Rectangle {
                         Rectangle {
                             width: 1px;
                             height: 22px;
-                            background: #FFFFFF24;
+                            background: Theme.veil(0.14);
                         }
                         HorizontalLayout {
                             spacing: 2px;
@@ -677,7 +677,7 @@ export component PlayerView inherits Rectangle {
             }
             if AppState.player-error != "": Text {
                 text: AppState.player-error;
-                color: #FF9C8A;
+                color: Theme.error-text;
                 font-size: 13px;
                 horizontal-alignment: center;
                 wrap: word-wrap;
