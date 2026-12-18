@@ -40,8 +40,8 @@ export component Reveal inherits Rectangle {
     private property <bool> shown;
     private property <length> shift: shown ? 0px : from-y;
     opacity: shown ? 1 : 0;
-    animate opacity { duration: root.duration; easing: ease-out; }
-    animate shift { duration: root.duration + 60ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    animate opacity { duration: Theme.reduce-motion ? 0ms : (root.duration); easing: ease-out; }
+    animate shift { duration: Theme.reduce-motion ? 0ms : (root.duration + 60ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
     // Flip on the next frame: a value set while the element is created doesn't animate.
     Timer {
         interval: 1ms;
@@ -64,8 +64,8 @@ export component FitReveal inherits Rectangle {
     private property <bool> shown;
     private property <length> shift: shown ? 0px : from-y;
     opacity: shown ? 1 : 0;
-    animate opacity { duration: root.duration; easing: ease-out; }
-    animate shift { duration: root.duration + 60ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    animate opacity { duration: Theme.reduce-motion ? 0ms : (root.duration); easing: ease-out; }
+    animate shift { duration: Theme.reduce-motion ? 0ms : (root.duration + 60ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
     // Flip on the next frame: a value set while the element is created doesn't animate.
     Timer {
         interval: 1ms;
@@ -120,10 +120,10 @@ export component Btn inherits Rectangle {
     border-color: kind == "tint" ? Theme.accent-line : Theme.veil(0.14);
     drop-shadow-blur: kind == "primary" ? 24px : 0px;
     drop-shadow-offset-y: kind == "primary" ? 8px : 0px;
-    drop-shadow-color: kind == "primary" ? #FFB46B55 : transparent;
+    drop-shadow-color: kind == "primary" ? Theme.accent.with-alpha(0.33) : transparent;
     transform-scale: ta.pressed && enabled ? 0.96 : 1;
-    animate background { duration: 150ms; }
-    animate transform-scale { duration: 140ms; easing: ease-out; }
+    animate background { duration: Theme.reduce-motion ? 0ms : (150ms); }
+    animate transform-scale { duration: Theme.reduce-motion ? 0ms : (140ms); easing: ease-out; }
 
     HorizontalLayout {
         padding-left: pad-left;
@@ -182,12 +182,12 @@ export component IconBtn inherits Rectangle {
     border-color: Theme.veil(0.14);
     drop-shadow-blur: kind == "primary" ? 28px : 0px;
     drop-shadow-offset-y: kind == "primary" ? 10px : 0px;
-    drop-shadow-color: kind == "primary" ? #FFB46B66 : transparent;
+    drop-shadow-color: kind == "primary" ? Theme.accent.with-alpha(0.40) : transparent;
     opacity: enabled ? 1 : 0.45;
     transform-scale: ta.pressed && enabled ? 0.9 : kind == "primary" && ta.has-hover ? 1.05 : 1;
-    animate background { duration: 150ms; }
-    animate transform-scale { duration: 160ms; easing: ease-out; }
-    animate opacity { duration: 200ms; }
+    animate background { duration: Theme.reduce-motion ? 0ms : (150ms); }
+    animate transform-scale { duration: Theme.reduce-motion ? 0ms : (160ms); easing: ease-out; }
+    animate opacity { duration: Theme.reduce-motion ? 0ms : (200ms); }
 
     Icon {
         x: (parent.width - self.width) / 2;
@@ -277,7 +277,7 @@ export component Glass inherits Rectangle {
     in property <bool> highlight;
     background: Theme.glass;
     border-width: 1px;
-    border-color: highlight ? #FFB46B59 : Theme.line;
+    border-color: highlight ? Theme.accent.with-alpha(0.35) : Theme.line;
     border-radius: 24px;
 }
 
@@ -303,7 +303,7 @@ export component Bar inherits Rectangle {
         border-radius: parent.border-radius;
         background: root.fill;
         drop-shadow-blur: root.glow ? 12px : 0px;
-        drop-shadow-color: root.glow ? #FFB46B99 : transparent;
+        drop-shadow-color: root.glow ? Theme.accent.with-alpha(0.60) : transparent;
     }
 }
 
@@ -329,7 +329,7 @@ export component Scrubber inherits Rectangle {
             width: parent.width * root.shown;
             border-radius: parent.border-radius;
             background: root.fill;
-            animate width { duration: root.dragging ? 0ms : 250ms; }
+            animate width { duration: Theme.reduce-motion ? 0ms : (root.dragging ? 0ms : 250ms); }
         }
     }
     Rectangle {
@@ -337,8 +337,8 @@ export component Scrubber inherits Rectangle {
         height: self.width;
         border-radius: self.width / 2;
         x: parent.width * root.shown - self.width / 2;
-        animate x { duration: root.dragging ? 0ms : 250ms; }
-        animate width { duration: 120ms; }
+        animate x { duration: Theme.reduce-motion ? 0ms : (root.dragging ? 0ms : 250ms); }
+        animate width { duration: Theme.reduce-motion ? 0ms : (120ms); }
         y: (parent.height - self.height) / 2;
         background: #FFFFFF;
         drop-shadow-blur: 8px;
@@ -555,7 +555,7 @@ export component SearchField inherits Rectangle {
                 color: Theme.ink;
                 vertical-alignment: center;
                 single-line: true;
-                selection-background-color: #FFB46B66;
+                selection-background-color: Theme.accent.with-alpha(0.40);
                 edited => {
                     root.edited(self.text);
                 }
@@ -610,7 +610,7 @@ export component Field inherits Rectangle {
                 color: Theme.ink;
                 vertical-alignment: center;
                 single-line: true;
-                selection-background-color: #FFB46B66;
+                selection-background-color: Theme.accent.with-alpha(0.40);
                 accepted => {
                     root.accepted(self.text);
                 }

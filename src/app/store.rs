@@ -66,6 +66,9 @@ impl Default for Store {
 
 impl App {
     fn store_api(&self) -> Option<Api> {
+        if !self.settings.audible_enabled {
+            return None;
+        }
         self.audible.clone().map(Api::new)
     }
 

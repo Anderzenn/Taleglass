@@ -32,8 +32,8 @@ component StoreTile inherits Rectangle {
         drop-shadow-blur: ta.has-hover ? 40px : 30px;
         drop-shadow-offset-y: ta.has-hover ? 20px : 14px;
         transform-scale: ta.pressed ? 0.97 : 1;
-        animate y, drop-shadow-blur, drop-shadow-offset-y { duration: 220ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
-        animate transform-scale { duration: 140ms; }
+        animate y, drop-shadow-blur, drop-shadow-offset-y { duration: Theme.reduce-motion ? 0ms : (220ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+        animate transform-scale { duration: Theme.reduce-motion ? 0ms : (140ms); }
         drop-shadow-color: Theme.shade(0.67);
         background: root.item.book.has-cover ? transparent : root.item.book.tint;
         Cover {
@@ -111,7 +111,7 @@ component StoreTile inherits Rectangle {
 
 component StoreGrid inherits Rectangle {
     in property <[StoreItem]> items;
-    in property <length> min-tile: 150px;
+    in property <length> min-tile: AppState.opts.cover-size == 0 ? 118px : AppState.opts.cover-size == 2 ? 200px : 150px;
     in property <length> gap: 20px;
     private property <int> cols: max(2, floor((self.width + gap) / (min-tile + gap)));
     private property <length> tile: (self.width - gap * (cols - 1)) / cols;

@@ -24,7 +24,7 @@ impl App {
     }
 
     fn progress_api(&self) -> Option<Api> {
-        if !self.settings.sync_progress {
+        if !self.settings.sync_progress || !self.settings.audible_enabled {
             return None;
         }
         self.audible.clone().map(Api::new)

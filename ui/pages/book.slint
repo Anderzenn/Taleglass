@@ -443,7 +443,7 @@ export component BookView inherits Flickable {
                                 border-radius: 3px;
                                 background: g.state == 0 ? Theme.accent : Theme.veil(0.14);
                                 drop-shadow-blur: g.state == 1 ? 10px : 0px;
-                                drop-shadow-color: g.state == 1 ? #FFB46BB3 : transparent;
+                                drop-shadow-color: g.state == 1 ? Theme.accent.with-alpha(0.70) : transparent;
                                 if g.state == 1: Rectangle {
                                     x: 0;
                                     width: parent.width * g.progress;

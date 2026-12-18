@@ -135,7 +135,7 @@ component Switch inherits Rectangle {
     border-radius: 13px;
     opacity: enabled ? 1 : 0.4;
     background: on ? Theme.accent : Theme.veil(0.14);
-    animate background { duration: 150ms; }
+    animate background { duration: Theme.reduce-motion ? 0ms : (150ms); }
     Rectangle {
         x: root.on ? parent.width - self.width - 3px : 3px;
         y: 3px;
@@ -143,7 +143,7 @@ component Switch inherits Rectangle {
         height: 20px;
         border-radius: 10px;
         background: root.on ? Theme.accent-ink : (Theme.light ? #FFFFFF : #E6E9F0);
-        animate x { duration: 150ms; easing: ease-out; }
+        animate x { duration: Theme.reduce-motion ? 0ms : (150ms); easing: ease-out; }
     }
     TouchArea {
         mouse-cursor: pointer;
@@ -330,6 +330,21 @@ component GeneralSection inherits VerticalLayout {
             }
         }
     }
+    Group {
+        title: "Audible";
+        note: "Only listening to your own files? Turn this off to hide the store, the sign-in and everything else to do with Audible.";
+        Row {
+            title: "Show Audible features";
+            note: "Your Audible books already in the library stay there.";
+            last: true;
+            Switch {
+                on: AppState.opts.audible-enabled;
+                toggled(v) => {
+                    AppState.set-flag("audible-enabled", v);
+                }
+            }
+        }
+    }
 }
 
 component PlaybackSection inherits VerticalLayout {
@@ -411,6 +426,52 @@ component PlaybackSection inherits VerticalLayout {
                 on: AppState.opts.sleep-fade;
                 toggled(v) => {
                     AppState.set-flag("sleep-fade", v);
+                }
+            }
+        }
+    }
+    Group {
+        title: "Finishing and sleeping";
+        Row {
+            title: "Count as finished near the end";
+            note: "Pausing this close to the end marks the book as finished, for books with long credits.";
+            Segmented {
+                options: ["Off", "30 s", "1 min", "5 min", "10 min"];
+                selected: AppState.opts.finish-margin;
+                picked(i) => {
+                    AppState.set-choice("finish-margin", i);
+                }
+            }
+        }
+        Row {
+            title: "Rewind after the sleep timer";
+            note: "When the timer stops the book, go back to roughly where you dozed off.";
+            Segmented {
+                options: ["Off", "30 s", "1 min", "2 min", "5 min"];
+                selected: AppState.opts.sleep-rewind;
+                picked(i) => {
+                    AppState.set-choice("sleep-rewind", i);
+                }
+            }
+        }
+        Row {
+            title: "Remember speed for each book";
+            note: "Off: every book plays at the speed for new books.";
+            Switch {
+                on: AppState.opts.speed-per-book;
+                toggled(v) => {
+                    AppState.set-flag("speed-per-book", v);
+                }
+            }
+        }
+        Row {
+            title: "Media keys skip instead of changing chapter";
+            note: "The next and previous keys on your keyboard or headphones jump by the skip amounts.";
+            last: true;
+            Switch {
+                on: AppState.opts.media-keys-skip;
+                toggled(v) => {
+                    AppState.set-flag("media-keys-skip", v);
                 }
             }
         }
@@ -565,6 +626,61 @@ component LibrarySection inherits VerticalLayout {
             }
         }
     }
+    Group {
+        title: "Home and grids";
+        Row {
+            title: "Cover size";
+            note: "How big book covers are in the library and the store.";
+            Segmented {
+                options: ["Small", "Medium", "Large"];
+                selected: AppState.opts.cover-size;
+                picked(i) => {
+                    AppState.set-choice("cover-size", i);
+                }
+            }
+        }
+        Row {
+            title: "Hide finished books in Library";
+            note: "They're still under Finished and in search.";
+            Switch {
+                on: AppState.opts.hide-finished-library;
+                toggled(v) => {
+                    AppState.set-flag("hide-finished-library", v);
+                }
+            }
+        }
+        Row {
+            title: "Show Up next on Home";
+            note: "The books you're most likely to play next, beside the one you're listening to.";
+            Switch {
+                on: AppState.opts.home-up-next;
+                toggled(v) => {
+                    AppState.set-flag("home-up-next", v);
+                }
+            }
+        }
+        Row {
+            title: "Show Recently added on Home";
+            note: "The newest books in your library.";
+            Switch {
+                on: AppState.opts.home-recent;
+                toggled(v) => {
+                    AppState.set-flag("home-recent", v);
+                }
+            }
+        }
+        Row {
+            title: "Show Series in progress on Home";
+            note: "Series you've started but not finished.";
+            last: true;
+            Switch {
+                on: AppState.opts.home-series;
+                toggled(v) => {
+                    AppState.set-flag("home-series", v);
+                }
+            }
+        }
+    }
 }
 
 component AudibleSection inherits VerticalLayout {
@@ -573,212 +689,228 @@ component AudibleSection inherits VerticalLayout {
         title: "Audible";
         note: AppState.audible-connected ? AppState.audible-account : "Sign in once to see the books you own on Audible, browse the store and download your books as regular M4B files.";
     }
-
-    Group {
-        VerticalLayout {
-            padding-top: 4px;
-            padding-bottom: 16px;
-            spacing: 14px;
-
-            if AppState.audible-connected: HorizontalLayout {
-                spacing: 10px;
-                alignment: start;
-                Btn {
-                    kind: "primary";
-                    text: AppState.audible-busy ? "Syncing…" : "Sync now";
-                    icon: Icons.refresh;
-                    enabled: !AppState.audible-busy;
-                    clicked => {
-                        AppState.audible-sync();
-                    }
-                }
-                Btn {
-                    kind: "glass";
-                    text: "Sign out";
-                    clicked => {
-                        AppState.audible-sign-out();
-                    }
-                }
-            }
-
-            if !AppState.audible-connected && AppState.login-url == "": VerticalLayout {
-                spacing: 14px;
-                Eyebrow {
-                    text: "YOUR AUDIBLE STORE";
-                    font-size: 11px;
-                }
-                HorizontalLayout {
-                    spacing: 6px;
-                    alignment: start;
-                    for m[i] in AppState.marketplaces: Btn {
-                        h: Theme.h-sm;
-                        kind: AppState.marketplace-index == i ? "on" : "glass";
-                        text: m.name;
-                        text-size: 12px;
-                        pad: 12px;
-                        clicked => {
-                            AppState.marketplace-index = i;
-                        }
-                    }
-                }
-                HorizontalLayout {
-                    alignment: start;
-                    Btn {
-                        kind: "primary";
-                        text: "Sign in with Audible";
-                        icon: Icons.user;
-                        clicked => {
-                            AppState.audible-start-login(AppState.marketplace-index);
-                        }
-                    }
-                }
-            }
-
-            if !AppState.audible-connected && AppState.login-url != "" && AppState.login-in-window: VerticalLayout {
-                spacing: 14px;
-                Text {
-                    text: AppState.audible-busy ? "Signed in. Connecting to Audible…" : "Sign in with your Amazon account in the window that just opened. Taleglass connects by itself as soon as you're done.";
-                    font-size: 14px;
-                    color: Theme.ink-2;
-                    wrap: word-wrap;
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    alignment: start;
-                    Btn {
-                        kind: "glass";
-                        h: Theme.h-sm;
-                        text: "Use my browser instead";
-                        icon: Icons.external;
-                        icon-size: 15px;
-                        clicked => {
-                            AppState.audible-use-browser();
-                        }
-                    }
-                    Btn {
-                        kind: "ghost";
-                        h: Theme.h-sm;
-                        text: "Cancel";
-                        clicked => {
-                            AppState.audible-cancel-login();
-                        }
-                    }
-                }
-            }
-
-            if !AppState.audible-connected && AppState.login-url != "" && !AppState.login-in-window: VerticalLayout {
-                spacing: 14px;
-                Step {
-                    num: "1";
-                    text: "Your browser should now show the Amazon sign-in page. If it didn't open, use the buttons below.";
-                }
-                HorizontalLayout {
-                    padding-left: 36px;
-                    spacing: 8px;
-                    alignment: start;
-                    Btn {
-                        kind: "glass";
-                        h: Theme.h-sm;
-                        text: "Open sign-in page";
-                        icon: Icons.external;
-                        icon-size: 15px;
-                        clicked => {
-                            AppState.open-url(AppState.login-url);
-                        }
-                    }
-                    Btn {
-                        kind: "glass";
-                        h: Theme.h-sm;
-                        text: "Copy link";
-                        clicked => {
-                            AppState.copy-text(AppState.login-url);
-                        }
-                    }
-                }
-                Step {
-                    num: "2";
-                    text: "Sign in. Amazon will finish on a page that says the page could not be found. That's expected.";
-                }
-                Step {
-                    num: "3";
-                    text: "Copy the full address of that page from the browser's address bar and paste it here.";
-                }
-                HorizontalLayout {
-                    padding-left: 36px;
-                    spacing: 8px;
-                    url-field := Field {
-                        horizontal-stretch: 1;
-                        mono: true;
-                        placeholder: "https://www.amazon…/ap/maplanding?…openid.oa2.authorization_code=…";
-                        accepted(t) => {
-                            AppState.audible-finish-login(t);
-                        }
-                    }
-                    Btn {
-                        kind: "primary";
-                        text: AppState.audible-busy ? "Connecting…" : "Connect";
-                        enabled: !AppState.audible-busy;
-                        clicked => {
-                            AppState.audible-finish-login(url-field.text);
-                        }
-                    }
-                    Btn {
-                        kind: "ghost";
-                        text: "Cancel";
-                        clicked => {
-                            AppState.audible-cancel-login();
-                        }
-                    }
-                }
-            }
-
-            if AppState.audible-status != "": Text {
-                text: AppState.audible-status;
-                font-size: 13px;
-                color: Theme.ink-3;
-                wrap: word-wrap;
-            }
-        }
-    }
-
-    Group {
+    if !AppState.opts.audible-enabled: Group {
         Row {
-            title: "Sync when Taleglass starts";
-            note: "Check Audible for new books each time you open Taleglass.";
-            Switch {
-                on: AppState.opts.sync-on-start;
-                toggled(v) => {
-                    AppState.set-flag("sync-on-start", v);
-                }
-            }
-        }
-        Row {
-            title: "Sync listening progress";
-            note: "Save where you are to Audible, and carry on from where you stopped on your phone or another computer.";
-            Switch {
-                on: AppState.opts.sync-progress;
-                toggled(v) => {
-                    AppState.set-flag("sync-progress", v);
-                }
-            }
-        }
-        Row {
-            title: "Download new books automatically";
-            note: "Books you buy are downloaded as soon as they show up in your library.";
+            title: "Audible is hidden";
+            note: "Turn it back on to see the store, sign in and sync your listening.";
             last: true;
             Switch {
-                on: AppState.opts.auto-download;
+                on: AppState.opts.audible-enabled;
                 toggled(v) => {
-                    AppState.set-flag("auto-download", v);
+                    AppState.set-flag("audible-enabled", v);
                 }
             }
         }
     }
-    Text {
-        text: "Taleglass isn't made by Amazon or Audible, and isn't affiliated with, endorsed by or sponsored by them. Only download books you own.";
-        font-size: 12px;
-        color: Theme.ink-5;
-        wrap: word-wrap;
+    if AppState.opts.audible-enabled: VerticalLayout {
+        spacing: 18px;
+
+        Group {
+            VerticalLayout {
+                padding-top: 4px;
+                padding-bottom: 16px;
+                spacing: 14px;
+
+                if AppState.audible-connected: HorizontalLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    Btn {
+                        kind: "primary";
+                        text: AppState.audible-busy ? "Syncing…" : "Sync now";
+                        icon: Icons.refresh;
+                        enabled: !AppState.audible-busy;
+                        clicked => {
+                            AppState.audible-sync();
+                        }
+                    }
+                    Btn {
+                        kind: "glass";
+                        text: "Sign out";
+                        clicked => {
+                            AppState.audible-sign-out();
+                        }
+                    }
+                }
+
+                if !AppState.audible-connected && AppState.login-url == "": VerticalLayout {
+                    spacing: 14px;
+                    Eyebrow {
+                        text: "YOUR AUDIBLE STORE";
+                        font-size: 11px;
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        for m[i] in AppState.marketplaces: Btn {
+                            h: Theme.h-sm;
+                            kind: AppState.marketplace-index == i ? "on" : "glass";
+                            text: m.name;
+                            text-size: 12px;
+                            pad: 12px;
+                            clicked => {
+                                AppState.marketplace-index = i;
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        Btn {
+                            kind: "primary";
+                            text: "Sign in with Audible";
+                            icon: Icons.user;
+                            clicked => {
+                                AppState.audible-start-login(AppState.marketplace-index);
+                            }
+                        }
+                    }
+                }
+
+                if !AppState.audible-connected && AppState.login-url != "" && AppState.login-in-window: VerticalLayout {
+                    spacing: 14px;
+                    Text {
+                        text: AppState.audible-busy ? "Signed in. Connecting to Audible…" : "Sign in with your Amazon account in the window that just opened. Taleglass connects by itself as soon as you're done.";
+                        font-size: 14px;
+                        color: Theme.ink-2;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Btn {
+                            kind: "glass";
+                            h: Theme.h-sm;
+                            text: "Use my browser instead";
+                            icon: Icons.external;
+                            icon-size: 15px;
+                            clicked => {
+                                AppState.audible-use-browser();
+                            }
+                        }
+                        Btn {
+                            kind: "ghost";
+                            h: Theme.h-sm;
+                            text: "Cancel";
+                            clicked => {
+                                AppState.audible-cancel-login();
+                            }
+                        }
+                    }
+                }
+
+                if !AppState.audible-connected && AppState.login-url != "" && !AppState.login-in-window: VerticalLayout {
+                    spacing: 14px;
+                    Step {
+                        num: "1";
+                        text: "Your browser should now show the Amazon sign-in page. If it didn't open, use the buttons below.";
+                    }
+                    HorizontalLayout {
+                        padding-left: 36px;
+                        spacing: 8px;
+                        alignment: start;
+                        Btn {
+                            kind: "glass";
+                            h: Theme.h-sm;
+                            text: "Open sign-in page";
+                            icon: Icons.external;
+                            icon-size: 15px;
+                            clicked => {
+                                AppState.open-url(AppState.login-url);
+                            }
+                        }
+                        Btn {
+                            kind: "glass";
+                            h: Theme.h-sm;
+                            text: "Copy link";
+                            clicked => {
+                                AppState.copy-text(AppState.login-url);
+                            }
+                        }
+                    }
+                    Step {
+                        num: "2";
+                        text: "Sign in. Amazon will finish on a page that says the page could not be found. That's expected.";
+                    }
+                    Step {
+                        num: "3";
+                        text: "Copy the full address of that page from the browser's address bar and paste it here.";
+                    }
+                    HorizontalLayout {
+                        padding-left: 36px;
+                        spacing: 8px;
+                        url-field := Field {
+                            horizontal-stretch: 1;
+                            mono: true;
+                            placeholder: "https://www.amazon…/ap/maplanding?…openid.oa2.authorization_code=…";
+                            accepted(t) => {
+                                AppState.audible-finish-login(t);
+                            }
+                        }
+                        Btn {
+                            kind: "primary";
+                            text: AppState.audible-busy ? "Connecting…" : "Connect";
+                            enabled: !AppState.audible-busy;
+                            clicked => {
+                                AppState.audible-finish-login(url-field.text);
+                            }
+                        }
+                        Btn {
+                            kind: "ghost";
+                            text: "Cancel";
+                            clicked => {
+                                AppState.audible-cancel-login();
+                            }
+                        }
+                    }
+                }
+
+                if AppState.audible-status != "": Text {
+                    text: AppState.audible-status;
+                    font-size: 13px;
+                    color: Theme.ink-3;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        Group {
+            Row {
+                title: "Sync when Taleglass starts";
+                note: "Check Audible for new books each time you open Taleglass.";
+                Switch {
+                    on: AppState.opts.sync-on-start;
+                    toggled(v) => {
+                        AppState.set-flag("sync-on-start", v);
+                    }
+                }
+            }
+            Row {
+                title: "Sync listening progress";
+                note: "Save where you are to Audible, and carry on from where you stopped on your phone or another computer.";
+                Switch {
+                    on: AppState.opts.sync-progress;
+                    toggled(v) => {
+                        AppState.set-flag("sync-progress", v);
+                    }
+                }
+            }
+            Row {
+                title: "Download new books automatically";
+                note: "Books you buy are downloaded as soon as they show up in your library.";
+                last: true;
+                Switch {
+                    on: AppState.opts.auto-download;
+                    toggled(v) => {
+                        AppState.set-flag("auto-download", v);
+                    }
+                }
+            }
+        }
+        Text {
+            text: "Taleglass isn't made by Amazon or Audible, and isn't affiliated with, endorsed by or sponsored by them. Only download books you own.";
+            font-size: 12px;
+            color: Theme.ink-5;
+            wrap: word-wrap;
+        }
     }
 }
 
@@ -823,11 +955,21 @@ component DownloadsSection inherits VerticalLayout {
         Row {
             title: "Keep the original files";
             note: "Also keep the encrypted .aaxc download and its key next to the M4B, for use with other tools.";
-            last: true;
             Switch {
                 on: AppState.opts.keep-original;
                 toggled(v) => {
                     AppState.set-flag("keep-original", v);
+                }
+            }
+        }
+        Row {
+            title: "Remove finished books";
+            note: "Delete the download once you finish an Audible book. It stays in your library to download again. Your own files are never deleted.";
+            last: true;
+            Switch {
+                on: AppState.opts.remove-finished-downloads;
+                toggled(v) => {
+                    AppState.set-flag("remove-finished-downloads", v);
                 }
             }
         }
@@ -848,6 +990,38 @@ component AppearanceSection inherits VerticalLayout {
                 selected: AppState.opts.theme;
                 picked(i) => {
                     AppState.set-choice("theme", i);
+                }
+            }
+        }
+        Row {
+            title: "Accent colour";
+            note: "Buttons, progress bars and highlights.";
+            Segmented {
+                options: ["Amber", "Rose", "Violet", "Blue", "Teal", "Green"];
+                selected: AppState.opts.accent;
+                picked(i) => {
+                    AppState.set-choice("accent", i);
+                }
+            }
+        }
+        Row {
+            title: "Background glow";
+            note: "How strong the soft colours behind the window are.";
+            Segmented {
+                options: ["Off", "Subtle", "Normal", "Strong"];
+                selected: AppState.opts.glow-level;
+                picked(i) => {
+                    AppState.set-choice("glow-level", i);
+                }
+            }
+        }
+        Row {
+            title: "Reduce motion";
+            note: "Turn off most animations and transitions.";
+            Switch {
+                on: AppState.opts.reduce-motion;
+                toggled(v) => {
+                    AppState.set-flag("reduce-motion", v);
                 }
             }
         }
@@ -978,7 +1152,7 @@ component AboutSection inherits VerticalLayout {
                     width: parent.width * AppState.update-progress;
                     border-radius: 3px;
                     background: Theme.accent;
-                    animate width { duration: 200ms; }
+                    animate width { duration: Theme.reduce-motion ? 0ms : (200ms); }
                 }
             }
             if AppState.update-phase == 3: Btn {
@@ -1043,6 +1217,21 @@ component AboutSection inherits VerticalLayout {
                 icon-size: 15px;
                 clicked => {
                     AppState.open-data-dir();
+                }
+            }
+        }
+        Row {
+            title: "Reset settings";
+            note: "Put every option back to how it started. Your library, folders and Audible sign-in are kept.";
+            Btn {
+                kind: "glass";
+                h: Theme.h-sm;
+                text: "Reset";
+                text-size: 13px;
+                icon: Icons.refresh;
+                icon-size: 15px;
+                clicked => {
+                    AppState.reset-settings();
                 }
             }
         }

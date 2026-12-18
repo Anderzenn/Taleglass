@@ -235,7 +235,7 @@ export component MainWindow inherits Window {
     private property <color> glow: !AppState.opts.cover-tint ? #C4572E : from-book ? glow-book.ambient : AppState.shelf-glows[0];
     private property <color> glow2: !AppState.opts.cover-tint ? Theme.orb-blue : from-book ? glow-book.ambient2 : AppState.shelf-glows[1];
     private property <color> glow3: !AppState.opts.cover-tint ? Theme.orb-teal : from-book ? glow-book.ambient3 : AppState.shelf-glows[2];
-    animate glow, glow2, glow3 { duration: 900ms; easing: ease-in-out; }
+    animate glow, glow2, glow3 { duration: Theme.reduce-motion ? 0ms : (900ms); easing: ease-in-out; }
     private property <length> popup-x;
     private property <length> popup-y;
 
@@ -767,7 +767,7 @@ export component CompactWindow inherits Window {
     height: 680px;
 
     private property <color> glow: AppState.opts.cover-tint ? AppState.ambient : #C4572E;
-    animate glow { duration: 900ms; }
+    animate glow { duration: Theme.reduce-motion ? 0ms : (900ms); }
 
     FocusScope {
         key-pressed(e) => {
@@ -1095,7 +1095,7 @@ export component UpdateWindow inherits Window {
                     width: parent.width * clamp(root.progress, 0, 1);
                     border-radius: 3px;
                     background: Theme.accent;
-                    animate width { duration: 200ms; }
+                    animate width { duration: Theme.reduce-motion ? 0ms : (200ms); }
                 }
                 // Sliding bar while the length isn't known.
                 if root.progress < 0: Rectangle {

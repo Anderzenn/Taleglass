@@ -60,13 +60,20 @@ export global Theme {
     // Text on something filled with `ink`.
     out property <color> on-ink: light ? #F6F4F0 : #0B0C10;
 
-    out property <color> accent: #FFB46B;
-    out property <color> accent-hover: light ? #B8611F : #FFC48A;
+    // Accent colours: amber, rose, violet, blue, teal, green.
+    in-out property <int> accent-index: 0;
+    out property <[color]> accents: [#FFB46B, #FF8FA3, #B59BFF, #7DB4FF, #5FD4C4, #9BD86F];
+    // Darker versions, for text and lines on a light window.
+    out property <[color]> accents-deep: [#A4500F, #A8264A, #5B3BC4, #1F5FB8, #0F7A6E, #3F7A1F];
+    // Paler versions, for text on a dark window.
+    out property <[color]> accents-pale: [#FFD3A8, #FFC9D3, #DCCFFF, #C8E0FF, #BDEFE7, #D4EFBF];
+    out property <color> accent: accents[accent-index];
+    out property <color> accent-hover: light ? accents-deep[accent-index].darker(0.1) : accent.brighter(0.12);
     out property <color> accent-ink: #1A0F06;
-    out property <color> accent-soft: light ? #F08A2E2E : #FFB46B29;
-    out property <color> accent-line: light ? #E07A2080 : #FFB46B61;
-    out property <color> accent-text: light ? #A4500F : #FFD3A8;
-    out property <color> accent-text-hover: light ? #7E3A06 : #FFE0BF;
+    out property <color> accent-soft: light ? accents-deep[accent-index].with-alpha(0.16) : accent.with-alpha(0.16);
+    out property <color> accent-line: light ? accents-deep[accent-index].with-alpha(0.45) : accent.with-alpha(0.38);
+    out property <color> accent-text: light ? accents-deep[accent-index] : accents-pale[accent-index];
+    out property <color> accent-text-hover: light ? accents-deep[accent-index].darker(0.25) : accents-pale[accent-index].brighter(0.1);
     out property <color> ok: light ? #22936F : #6FD3B4;
     out property <color> ok-soft: light ? #22936F24 : #6FD3B424;
     out property <color> ok-text: light ? #17714F : #9BE6CC;
@@ -76,7 +83,11 @@ export global Theme {
     out property <color> orb-blue: #3B4CCA;
     out property <color> orb-teal: #1F7A6A;
     // Glows are softer on a light window.
-    out property <float> glow-scale: light ? 0.55 : 1;
+    // 0 off, 1 subtle, 2 normal, 3 strong.
+    in-out property <int> glow-level: 2;
+    out property <float> glow-scale: (light ? 0.55 : 1) * (glow-level == 0 ? 0 : glow-level == 1 ? 0.5 : glow-level == 3 ? 1.45 : 1);
+    // Most animations stop when this is on.
+    in-out property <bool> reduce-motion: false;
 
     out property <length> h-sm: 36px;
     out property <length> h-md: 44px;

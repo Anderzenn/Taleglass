@@ -280,7 +280,7 @@ impl App {
         if self.settings.scan_on_start {
             self.start_scan();
         }
-        if self.audible.is_some() && self.settings.sync_on_start {
+        if self.audible.is_some() && self.settings.audible_enabled && self.settings.sync_on_start {
             self.start_sync(false);
         }
         self.update_tray();
@@ -609,6 +609,9 @@ impl App {
 
     fn shelf_books(&self) -> (String, Vec<Book>) {
         let mut books: Vec<Book> = match &self.shelf {
+            Shelf::All if self.settings.hide_finished_library => {
+                self.books.iter().filter(|b| !b.finished).cloned().collect()
+            }
             Shelf::All => self.books.clone(),
             Shelf::Downloaded => self.books.iter().filter(|b| b.on_disk()).cloned().collect(),
             Shelf::Collection(id) => {
@@ -655,7 +658,11 @@ impl App {
 
     // ── Pages ────────────────────────────────────────────────────────
 
-    fn set_page(&mut self, page: Page) {
+    fn set_page(&mut self, mut page: Page) {
+        // With Audible hidden there's no store to go to.
+        if !self.settings.audible_enabled && matches!(page, Page::Store | Page::Product) {
+            page = Page::Home;
+        }
         if page != self.page {
             if self.page != Page::Search || page == Page::Book {
                 self.history.push(self.page);
@@ -979,7 +986,7 @@ impl App {
             pos = (pos - self.settings.rewind_on_resume_secs as i64 * 1000).max(0);
         }
         let never_played = book.position_ms == 0 && book.last_played == 0 && !book.finished;
-        let speed = if never_played {
+        let speed = if never_played || !self.settings.speed_per_book {
             self.settings.default_speed
         } else if book.speed > 0.0 {
             book.speed
@@ -1269,6 +1276,11 @@ impl App {
                 if left.is_zero() {
                     self.player.pause();
                     self.player.set_volume(self.settings.volume);
+                    // You were probably drifting off: go back to the last part you heard.
+                    let back = self.settings.sleep_rewind_secs as i64 * 1000;
+                    if back > 0 {
+                        self.player.seek((pos - back).max(0));
+                    }
                     self.set_sleep(0);
                     self.save_progress();
                     self.toast("Sleep timer: paused.");
@@ -1319,6 +1331,7 @@ impl App {
                     }
                     None => self.toast(&format!("Finished “{title}”.")),
                 }
+                self.after_finishing(id);
             }
         }
 
@@ -1384,6 +1397,7 @@ impl App {
             self.paused_at = Some(Instant::now());
             self.save_progress();
             self.push_position(true);
+            self.finish_if_near_end();
         } else {
             self.state().set_player_error("".into());
             self.player.set_volume(self.settings.volume);
@@ -1609,6 +1623,35 @@ impl App {
         }
         self.refresh_detail();
         self.refresh_library_lists();
+        if finished {
+            self.after_finishing(id);
+        }
+    }
+
+    /// Paused this close to the end: count the book as finished.
+    fn finish_if_near_end(&mut self) {
+        let margin = self.settings.finish_margin_secs as i64 * 1000;
+        let Some(id) = self.now.as_ref().map(|n| n.book_id) else { return };
+        let Some(b) = self.book(id) else { return };
+        if margin <= 0 || b.finished || b.duration_ms <= 0 {
+            return;
+        }
+        if b.duration_ms - self.player.position_ms() <= margin {
+            let title = b.title.clone();
+            self.mark_finished(id, true);
+            self.toast(&format!("Marked “{title}” as finished."));
+        }
+    }
+
+    /// Once a book is finished, free its space if asked to. Only downloaded Audible books:
+    /// your own files are never deleted.
+    fn after_finishing(&mut self, id: i64) {
+        if !self.settings.remove_finished_downloads {
+            return;
+        }
+        if self.book(id).is_some_and(|b| b.is_audible() && b.on_disk()) {
+            self.remove_download(id);
+        }
     }
 
     // ── Folders ──────────────────────────────────────────────────────
@@ -2242,6 +2285,8 @@ impl App {
                 }
             }
             MediaCommand::Toggle => self.toggle_play(),
+            MediaCommand::Next if self.settings.media_keys_skip => self.skip(1),
+            MediaCommand::Previous if self.settings.media_keys_skip => self.skip(-1),
             MediaCommand::Next => self.next_chapter(),
             MediaCommand::Previous => self.prev_chapter(),
             MediaCommand::SeekBy(ms) => {

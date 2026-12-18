@@ -114,6 +114,34 @@ pub struct Settings {
     pub check_updates: bool,
     /// Download and install new versions without asking.
     pub auto_update: bool,
+    /// Show Audible: the store, sign-in and syncing.
+    pub audible_enabled: bool,
+    /// Next/previous media keys skip by the skip amounts instead of changing chapter.
+    pub media_keys_skip: bool,
+    /// Count a book as finished when you stop this close to the end (0 off).
+    pub finish_margin_secs: i32,
+    /// Go back this far when the sleep timer stops playback.
+    pub sleep_rewind_secs: i32,
+    /// Each book keeps its own speed; off uses the default speed for everything.
+    pub speed_per_book: bool,
+    /// Cover size in grids: 0 small, 1 medium, 2 large.
+    pub cover_size: i32,
+    /// Leave finished books out of the Library list.
+    pub hide_finished_library: bool,
+    /// Show Up next on Home.
+    pub home_up_next: bool,
+    /// Show Recently added on Home.
+    pub home_recent: bool,
+    /// Show Series in progress on Home.
+    pub home_series: bool,
+    /// Accent colour: amber, rose, violet, blue, teal, green.
+    pub accent: i32,
+    /// Background glow: 0 off, 1 subtle, 2 normal, 3 strong.
+    pub glow_level: i32,
+    /// Turn off most animations.
+    pub reduce_motion: bool,
+    /// Delete downloaded Audible books once they are finished (they stay in the library).
+    pub remove_finished_downloads: bool,
 }
 
 impl Default for Settings {
@@ -153,6 +181,20 @@ impl Default for Settings {
             show_time_left: false,
             check_updates: true,
             auto_update: true,
+            audible_enabled: true,
+            media_keys_skip: false,
+            finish_margin_secs: 0,
+            sleep_rewind_secs: 0,
+            speed_per_book: true,
+            cover_size: 1,
+            hide_finished_library: false,
+            home_up_next: true,
+            home_recent: true,
+            home_series: true,
+            accent: 0,
+            glow_level: 2,
+            reduce_motion: false,
+            remove_finished_downloads: false,
         }
     }
 }

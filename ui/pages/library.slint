@@ -19,7 +19,7 @@ component NavItem inherits Rectangle {
     height: 40px;
     border-radius: 12px;
     background: current ? Theme.veil(0.11) : ta.has-hover ? Theme.veil(0.06) : transparent;
-    animate background { duration: 160ms; }
+    animate background { duration: Theme.reduce-motion ? 0ms : (160ms); }
     accessible-role: button;
     accessible-label: text;
     HorizontalLayout {
@@ -33,7 +33,7 @@ component NavItem inherits Rectangle {
                 data: root.icon;
                 tint: root.swatch;
                 size: root.current || ta.has-hover ? 18px : 17px;
-                animate size { duration: 160ms; }
+                animate size { duration: Theme.reduce-motion ? 0ms : (160ms); }
             }
         }
         if !has-swatch: Icon {
@@ -70,7 +70,7 @@ component AccountCard inherits Rectangle {
     height: 56px;
     border-radius: 14px;
     background: ta.has-hover ? Theme.veil(0.07) : Theme.veil(0.04);
-    animate background { duration: 160ms; }
+    animate background { duration: Theme.reduce-motion ? 0ms : (160ms); }
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
@@ -238,7 +238,7 @@ export component Sidebar inherits Glass {
                         AppState.navigate(Page.downloaded);
                     }
                 }
-                NavItem {
+                if AppState.opts.audible-enabled: NavItem {
                     icon: Icons.bag;
                     text: "Store";
                     current: AppState.page == Page.store;
@@ -315,7 +315,7 @@ export component Sidebar inherits Glass {
         }
 
 
-        AccountCard { }
+        if AppState.opts.audible-enabled: AccountCard { }
 
         VerticalLayout {
             vertical-stretch: 0;
@@ -365,8 +365,8 @@ component BookTile inherits Rectangle {
         drop-shadow-color: Theme.shade(0.67);
         background: root.book.tint;
         transform-scale: ta.pressed ? 0.97 : 1;
-        animate y, drop-shadow-blur, drop-shadow-offset-y { duration: 220ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
-        animate transform-scale { duration: 140ms; }
+        animate y, drop-shadow-blur, drop-shadow-offset-y { duration: Theme.reduce-motion ? 0ms : (220ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+        animate transform-scale { duration: Theme.reduce-motion ? 0ms : (140ms); }
         Cover {
             width: parent.width;
             height: parent.height;
@@ -387,7 +387,7 @@ component BookTile inherits Rectangle {
                 width: parent.width * root.book.progress;
                 border-radius: 2px;
                 background: Theme.accent;
-                animate width { duration: 400ms; easing: ease-out; }
+                animate width { duration: Theme.reduce-motion ? 0ms : (400ms); easing: ease-out; }
             }
         }
         // in the Audible library but not on this computer yet
@@ -409,7 +409,7 @@ component BookTile inherits Rectangle {
             border-radius: 16px;
             border-width: 1px;
             border-color: ta.has-hover ? Theme.veil(0.25) : Theme.veil(0.08);
-            animate border-color { duration: 200ms; }
+            animate border-color { duration: Theme.reduce-motion ? 0ms : (200ms); }
         }
     }
     VerticalLayout {
@@ -443,7 +443,7 @@ component BookTile inherits Rectangle {
 // Wrapping grid of book tiles.
 component BookGrid inherits Rectangle {
     in property <[BookItem]> books;
-    in property <length> min-tile: 150px;
+    in property <length> min-tile: AppState.opts.cover-size == 0 ? 118px : AppState.opts.cover-size == 2 ? 200px : 150px;
     in property <length> gap: 20px;
     in property <int> max-rows: 0;
     private property <int> cols: max(2, floor((self.width + gap) / (min-tile + gap)));
@@ -472,7 +472,7 @@ component GroupCard inherits Rectangle {
     background: ta.has-hover ? Theme.pane(0.63) : Theme.glass-soft;
     border-width: 1px;
     border-color: ta.has-hover ? Theme.line-strong : Theme.line;
-    animate background, border-color { duration: 180ms; }
+    animate background, border-color { duration: Theme.reduce-motion ? 0ms : (180ms); }
     HorizontalLayout {
         padding: 14px;
         padding-right: 18px;
@@ -508,7 +508,7 @@ component GroupCard inherits Rectangle {
                 drop-shadow-offset-y: 4px;
                 drop-shadow-color: Theme.shade(0.53);
                 background: root.group.front.tint;
-                animate y, drop-shadow-blur { duration: 200ms; easing: ease-out; }
+                animate y, drop-shadow-blur { duration: Theme.reduce-motion ? 0ms : (200ms); easing: ease-out; }
                 Cover {
                     width: parent.width;
                     height: parent.height;
@@ -744,7 +744,7 @@ component ContinueCard inherits Rectangle {
                 }
             }
         }
-        if wide && AppState.up-next.length > 0: HorizontalLayout {
+        if wide && AppState.opts.home-up-next && AppState.up-next.length > 0: HorizontalLayout {
             width: 284px;
             spacing: 24px;
             Rectangle {
@@ -831,7 +831,9 @@ component WelcomeCard inherits Rectangle {
             color: Theme.ink;
         }
         Text {
-            text: "Sign in to Audible to download the books you own, or point Taleglass at a folder of M4B, MP3 or other audio files.";
+            text: AppState.opts.audible-enabled
+                ? "Sign in to Audible to download the books you own, or point Taleglass at a folder of M4B, MP3 or other audio files."
+                : "Point Taleglass at a folder of M4B, MP3 or other audio files, and it sorts them into books with chapters and covers.";
             font-size: 15px;
             color: Theme.ink-4;
             wrap: word-wrap;
@@ -840,7 +842,7 @@ component WelcomeCard inherits Rectangle {
             padding-top: 8px;
             spacing: 10px;
             alignment: start;
-            Btn {
+            if AppState.opts.audible-enabled: Btn {
                 kind: "primary";
                 text: AppState.audible-connected ? "Sync Audible library" : "Connect Audible";
                 icon: AppState.audible-connected ? Icons.refresh : Icons.headphones;
@@ -853,7 +855,7 @@ component WelcomeCard inherits Rectangle {
                 }
             }
             Btn {
-                kind: "glass";
+                kind: AppState.opts.audible-enabled ? "glass" : "primary";
                 text: "Add a folder";
                 icon: Icons.folder-plus;
                 clicked => {
@@ -876,7 +878,7 @@ export component HomeView inherits Flickable {
         padding-bottom: 8px;
         if AppState.has-current: ContinueCard { }
         if !AppState.has-current && AppState.library-empty: WelcomeCard { }
-        if AppState.recent.length > 0: VerticalLayout {
+        if AppState.opts.home-recent && AppState.recent.length > 0: VerticalLayout {
             spacing: 14px;
             SectionHeader {
                 title: "Recently added";
@@ -890,7 +892,7 @@ export component HomeView inherits Flickable {
                 max-rows: 1;
             }
         }
-        if AppState.series-progress.length > 0: VerticalLayout {
+        if AppState.opts.home-series && AppState.series-progress.length > 0: VerticalLayout {
             spacing: 14px;
             SectionHeader {
                 title: "Series in progress";
@@ -913,7 +915,7 @@ component SortPicker inherits Rectangle {
     background: ta.has-hover ? Theme.veil(0.1) : Theme.veil(0.05);
     border-width: 1px;
     border-color: Theme.veil(0.1);
-    animate background { duration: 120ms; }
+    animate background { duration: Theme.reduce-motion ? 0ms : (120ms); }
     row := HorizontalLayout {
         padding-left: 14px;
         padding-right: 10px;
@@ -1111,7 +1113,7 @@ export component MiniPlayer inherits Rectangle {
             width: parent.width * AppState.book-progress;
             height: parent.height;
             background: @linear-gradient(90deg, Theme.accent.transparentize(70%) 0%, Theme.accent 100%);
-            animate width { duration: 400ms; easing: ease-out; }
+            animate width { duration: Theme.reduce-motion ? 0ms : (400ms); easing: ease-out; }
         }
     }
 
@@ -1136,7 +1138,7 @@ export component MiniPlayer inherits Rectangle {
                         drop-shadow-offset-y: 6px;
                         drop-shadow-color: Theme.shade(0.5);
                         transform-scale: info-ta.has-hover ? 1.04 : 1;
-                        animate transform-scale { duration: 180ms; easing: ease-out; }
+                        animate transform-scale { duration: Theme.reduce-motion ? 0ms : (180ms); easing: ease-out; }
                         Cover {
                             width: parent.width;
                             height: parent.height;
@@ -1155,7 +1157,7 @@ export component MiniPlayer inherits Rectangle {
                         font-weight: 600;
                         color: info-ta.has-hover ? Theme.accent : Theme.ink;
                         overflow: elide;
-                        animate color { duration: 150ms; }
+                        animate color { duration: Theme.reduce-motion ? 0ms : (150ms); }
                     }
                     Text {
                         text: AppState.current.author;

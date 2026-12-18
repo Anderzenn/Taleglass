@@ -24,7 +24,7 @@ export component SpeedPicker inherits Rectangle {
     background: root.open || pill.has-hover ? Theme.veil(0.1) : glass ? Theme.veil(0.07) : transparent;
     border-width: glass ? 1px : 0px;
     border-color: Theme.veil(0.14);
-    animate background { duration: 150ms; }
+    animate background { duration: Theme.reduce-motion ? 0ms : (150ms); }
     accessible-role: button;
     accessible-label: "Playback speed " + AppState.speed-label;
 
@@ -86,8 +86,8 @@ export component SpeedPicker inherits Rectangle {
         visible: self.opacity > 0.01;
         transform-scale: root.open ? 1 : 0.94;
         transform-origin: { x: self.width / 2, y: self.height };
-        animate opacity { duration: 140ms; easing: ease-out; }
-        animate transform-scale { duration: 180ms; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+        animate opacity { duration: Theme.reduce-motion ? 0ms : (140ms); easing: ease-out; }
+        animate transform-scale { duration: Theme.reduce-motion ? 0ms : (180ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
         for s[i] in AppState.speeds: Rectangle {
             x: 6px;
             y: 6px + i * root.item-h;
@@ -95,7 +95,7 @@ export component SpeedPicker inherits Rectangle {
             height: root.item-h;
             border-radius: 10px;
             background: root.hot == i ? Theme.veil(0.08) : transparent;
-            animate background { duration: 100ms; }
+            animate background { duration: Theme.reduce-motion ? 0ms : (100ms); }
             HorizontalLayout {
                 padding-left: 12px;
                 padding-right: 10px;
